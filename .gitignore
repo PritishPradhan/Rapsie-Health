@@ -1,0 +1,24 @@
+# Secrets. The app reads health_app/.env and rapsie/.env; neither belongs in git.
+.env
+.env.*
+!.env.example
+
+# Patient data. health.db holds profiles, symptom entries, appointments and
+# plans — committing it publishes real health records, and the WAL/SHM
+# sidecars carry recently written rows too.
+data/
+
+# Standalone symptom/mood log. Same category as health.db — it holds real
+# entries ("mild headache", "feeling overwhelmed"), not fixtures.
+health_log.json
+
+# Runtime noise
+*.log
+health_app_server.log
+__pycache__/
+*.pyc
+.DS_Store
+
+# Access/error logs and database snapshots. Both derive from patient data
+# and carry the same sensitivity as health.db itself.
+logs/
