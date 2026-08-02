@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Health</title>
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  /* Cancel is an abort, not a destructive action, so it reads as a red outline
+     rather than a solid red fill — a filled red button sitting next to Save
+     reads as "delete this profile". Colours reuse the app's own --critical
+     tokens, so it stays readable in both the light and dark themes without a
+     second rule. Padding matches .btn so the two buttons line up. */
+  .btn-cancel {
+    font: inherit;
+    cursor: pointer;
+    background: transparent;
+    color: var(--critical, #b3261e);
+    border: 1px solid var(--critical, #b3261e);
+    border-radius: 10px;
+    padding: 9px 15px;
+  }
+  .btn-cancel:hover { background: var(--critical-soft, #fbe4e2); }
+  .btn-cancel:active { transform: translateY(1px); }
+  .btn-cancel:focus-visible {
+    outline: 2px solid var(--critical, #b3261e);
+    outline-offset: 2px;
+  }
+</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🫀</text></svg>">
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#1a73e8">
+</head>
+<body>
+
+<!-- Splash. Lives in the markup rather than being created by JS so it is present
+     on the very first painted frame — a JS-injected splash flashes the bare app
+     first, which is the thing a splash exists to prevent. -->
+<div id="splash" role="status" aria-live="polite" aria-busy="true" aria-label="Loading">
+  <div class="splash-inner">
+    <!-- Intrinsic size matches the CSS so the first painted frame reserves the
+         right box and the name below it does not jump once the image decodes. -->
+    <img src="/static/brand/logo.jpeg" class="app-logo splash-logo" alt="" aria-hidden="true"
+         width="96" height="96">
+    <div class="splash-name" id="splashName">Health</div>
+    <div class="splash-tagline" data-i18n="splash_tagline">Family care in your language</div>
+    <div class="splash-bar" aria-hidden="true"><span></span></div>
+  </div>
+</div>
+
+<!-- Login gate. Full-screen and above everything; the app behind it boots
+     normally so it is ready the moment a session exists. -->
+<div id="loginScreen" class="login-screen hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <!-- Emergency numbers must never sit behind a sign-in. Same position and
+       styling as the header SOS so it is where the hand already expects it. -->
+  <button id="loginSosBtn" class="sos login-sos" type="button" aria-label="Emergency numbers">SOS</button>
+  <div class="login-card">
+    <!-- Intrinsic size matches the CSS so the card does not reflow once the
+         image decodes. -->
+    <img src="/static/brand/logo.jpeg" alt="" class="app-logo" width="64" height="64">
+    <h1 id="loginTitle">Health</h1>
+    <p class="login-sub" id="loginSub">Family care in your language</p>
+
+    <button type="button" class="login-btn" id="loginGoogle">Continue with Google</button>
+    <button type="button" class="login-btn" id="loginApple">Continue with Apple</button>
+    <button type="button" class="login-btn" id="loginRapsie">Continue with Rapsie</button>
+    <button type="button" class="login-btn login-btn-primary" id="loginEmailBtn">Continue with Email</button>
+
+    <div id="loginForm" class="login-form hidden">
+      <input type="email" id="loginEmail" autocomplete="email" placeholder="Email" aria-label="Email">
+      <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Password (8+ characters)" aria-label="Password">
+      <button type="button" class="btn primary wide" id="loginSubmit">Sign in</button>
+      <div id="loginError" class="msg-meta-error hidden" role="alert"></div>
+    </div>
+
+    <button type="button" class="login-guest" id="loginGuest">Continue as guest (demo)</button>
+    <p class="login-privacy">Health data stays on this device in v1.</p>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="/static/brand/logo.jpeg" alt="" class="app-logo" width="36" height="36">
+    <span>
+      <strong id="brandName">Health</strong>
+      <small data-i18n="tagline">Health guidance in your language</small>
+    </span>
+  </div>
+
+  <div class="topbar-actions">
+    <label class="sr-only" for="profileSwitch">Active profile</label>
+    <select id="profileSwitch" class="lang-select" title="Whose health record is open"></select>
+    <label class="sr-only" for="langSelect">Language</label>
+    <select id="langSelect" class="lang-select" title="Language"></select>
+    <button id="themeToggle" class="theme-toggle" type="button" title="Toggle light / dark" aria-label="Toggle theme">☾</button>
+    <button id="simpleModeBtn" type="button" class="simple-toggle" title="Simple mode" aria-label="Simple mode" aria-pressed="false">Simple</button>
+    <button id="signOutBtn" type="button" class="signout-btn" title="Sign out">Sign out</button>
+    <button id="sosBtn" class="sos" type="button" aria-label="Emergency numbers">SOS</button>
+  </div>
+</header>
+
+<!-- Offline notice. Sits in normal flow between the header and the tabs so it
+     pushes content down rather than overlaying anything — the SOS button must
+     never be covered by a status message. -->
+<div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
+  <span class="offline-dot" aria-hidden="true"></span>
+  <span id="offlineText">You are offline. Some features are limited.</span>
+  <button type="button" id="offlineRetry" class="offline-retry">Tap to retry</button>
+</div>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button class="tab active" data-tab="body" role="tab" aria-label="Body map"><span class="tab-ico">🧍</span><span data-i18n="nav_body">Body map</span></button>
+  <button class="tab"        data-tab="chat" role="tab" aria-label="Ask"><span class="tab-ico">💬</span><span data-i18n="nav_chat">Ask</span></button>
+  <button class="tab"        data-tab="calm" role="tab" aria-label="Calm"><span class="tab-ico">🌊</span><span data-i18n="nav_calm">Calm</span></button>
+  <button class="tab"        data-tab="move" role="tab" aria-label="Move"><span class="tab-ico">🏃</span><span data-i18n="nav_move">Move</span></button>
+  <button class="tab"        data-tab="care" role="tab" aria-label="Care"><span class="tab-ico">🏥</span><span data-i18n="nav_care">Care</span></button>
+  <button class="tab"        data-tab="log" role="tab" aria-label="Log"><span class="tab-ico">📓</span><span data-i18n="nav_log">Log</span></button>
+</nav>
+
+<main id="main">
+
+<!-- ================= BODY MAP ================= -->
+<section class="panel active" data-panel="body">
+  <div class="split">
+    <div class="figure-col card">
+      <div class="fig-controls">
+        <div class="seg" role="group" id="sexToggle" aria-label="Body model">
+          <button class="seg-btn active" data-sex="male" data-i18n="model_boy">Boy</button>
+          <button class="seg-btn" data-sex="female" data-i18n="model_girl">Girl</button>
+        </div>
+        <div class="seg" role="group" aria-label="View">
+          <button class="seg-btn active" data-side="front" data-i18n="front">Front</button>
+          <button class="seg-btn" data-side="back" data-i18n="back">Back</button>
+        </div>
+      </div>
+
+      <div class="figure-wrap">
+        <!-- 3D model. Replaced by the SVGs below if WebGL is unavailable. -->
+        <canvas id="human3d" class="figure3d hidden" aria-label="Interactive 3D body model"></canvas>
+        <button id="spinBtn" class="spin-btn hidden" type="button" title="Auto-rotate">⟳</button>
+
+        <!-- FRONT -->
+        <svg id="figFront" class="figure" viewBox="0 0 240 440" role="group" aria-label="Front of body">
+          <g class="rg" data-region="head" tabindex="0" role="button" aria-label="Head">
+            <ellipse cx="120" cy="40" rx="26" ry="30"/></g>
+          <g class="rg" data-region="neck" tabindex="0" role="button" aria-label="Neck and throat">
+            <rect x="108" y="66" width="24" height="20" rx="7"/></g>
+          <g class="rg" data-region="shoulder" tabindex="0" role="button" aria-label="Shoulders">
+            <rect x="54" y="84" width="38" height="26" rx="13"/>
+            <rect x="148" y="84" width="38" height="26" rx="13"/></g>
+          <g class="rg" data-region="chest" tabindex="0" role="button" aria-label="Chest">
+            <rect x="88" y="84" width="64" height="52" rx="10"/></g>
+          <g class="rg" data-region="upper_abdomen" tabindex="0" role="button" aria-label="Upper abdomen">
+            <rect x="92" y="138" width="56" height="38" rx="7"/></g>
+          <g class="rg" data-region="lower_abdomen" tabindex="0" role="button" aria-label="Lower abdomen">
+            <rect x="94" y="178" width="52" height="38" rx="7"/></g>
+          <g class="rg" data-region="pelvis" tabindex="0" role="button" aria-label="Pelvis and groin">
+            <rect x="96" y="218" width="48" height="28" rx="9"/></g>
+          <g class="rg" data-region="arm" tabindex="0" role="button" aria-label="Arms and elbows">
+            <rect x="56" y="108" width="26" height="112" rx="13"/>
+            <rect x="158" y="108" width="26" height="112" rx="13"/></g>
+          <g class="rg" data-region="hand" tabindex="0" role="button" aria-label="Wrists and hands">
+            <ellipse cx="69" cy="236" rx="13" ry="17"/>
+            <ellipse cx="171" cy="236" rx="13" ry="17"/></g>
+          <g class="rg" data-region="hip" tabindex="0" role="button" aria-label="Hips">
+            <rect x="88" y="248" width="30" height="22" rx="9"/>
+            <rect x="122" y="248" width="30" height="22" rx="9"/></g>
+          <g class="rg" data-region="leg" tabindex="0" role="button" aria-label="Legs and calves">
+            <rect x="93" y="270" width="25" height="60" rx="11"/>
+            <rect x="122" y="270" width="25" height="60" rx="11"/>
+            <rect x="96" y="352" width="20" height="58" rx="9"/>
+            <rect x="124" y="352" width="20" height="58" rx="9"/></g>
+          <g class="rg" data-region="knee" tabindex="0" role="button" aria-label="Knees">
+            <rect x="94" y="330" width="23" height="21" rx="8"/>
+            <rect x="123" y="330" width="23" height="21" rx="8"/></g>
+          <g class="rg" data-region="foot" tabindex="0" role="button" aria-label="Ankles and feet">
+            <rect x="90" y="410" width="28" height="17" rx="7"/>
+            <rect x="122" y="410" width="28" height="17" rx="7"/></g>
+        </svg>
+
+        <!-- BACK -->
+        <svg id="figBack" class="figure hidden" viewBox="0 0 240 440" role="group" aria-label="Back of body">
+          <g class="rg" data-region="back_head" tabindex="0" role="button" aria-label="Back of head">
+            <ellipse cx="120" cy="40" rx="26" ry="30"/></g>
+          <g class="rg" data-region="neck" tabindex="0" role="button" aria-label="Neck">
+            <rect x="108" y="66" width="24" height="20" rx="7"/></g>
+          <g class="rg" data-region="shoulder" tabindex="0" role="button" aria-label="Shoulders">
+            <rect x="54" y="84" width="38" height="26" rx="13"/>
+            <rect x="148" y="84" width="38" height="26" rx="13"/></g>
+          <g class="rg" data-region="upper_back" tabindex="0" role="button" aria-label="Upper back">
+            <rect x="86" y="84" width="68" height="52" rx="10"/></g>
+          <g class="rg" data-region="mid_back" tabindex="0" role="button" aria-label="Mid back">
+            <rect x="92" y="138" width="56" height="42" rx="7"/></g>
+          <g class="rg" data-region="lower_back" tabindex="0" role="button" aria-label="Lower back">
+            <rect x="94" y="182" width="52" height="42" rx="7"/></g>
+          <!-- Not "Hips": the front figure has its own `hip` region with a
+               different card, and one label over two regions made the answer
+               depend on which view happened to be showing. -->
+          <g class="rg" data-region="glutes" tabindex="0" role="button" aria-label="Glutes and buttocks">
+            <rect x="88" y="226" width="64" height="38" rx="16"/></g>
+          <g class="rg" data-region="arm" tabindex="0" role="button" aria-label="Arms">
+            <rect x="56" y="108" width="26" height="112" rx="13"/>
+            <rect x="158" y="108" width="26" height="112" rx="13"/></g>
+          <g class="rg" data-region="hand" tabindex="0" role="button" aria-label="Hands">
+            <ellipse cx="69" cy="236" rx="13" ry="17"/>
+            <ellipse cx="171" cy="236" rx="13" ry="17"/></g>
+          <g class="rg" data-region="hamstring" tabindex="0" role="button" aria-label="Back of thighs">
+            <rect x="93" y="266" width="25" height="62" rx="11"/>
+            <rect x="122" y="266" width="25" height="62" rx="11"/></g>
+          <g class="rg" data-region="knee" tabindex="0" role="button" aria-label="Backs of knees">
+            <rect x="94" y="328" width="23" height="20" rx="8"/>
+            <rect x="123" y="328" width="23" height="20" rx="8"/></g>
+          <g class="rg" data-region="calf" tabindex="0" role="button" aria-label="Calves and heels">
+            <rect x="96" y="348" width="20" height="62" rx="9"/>
+            <rect x="124" y="348" width="20" height="62" rx="9"/></g>
+          <g class="rg" data-region="foot" tabindex="0" role="button" aria-label="Feet">
+            <rect x="90" y="410" width="28" height="17" rx="7"/>
+            <rect x="122" y="410" width="28" height="17" rx="7"/></g>
+        </svg>
+
+        <div class="fig-hint" id="figHint" data-i18n="pick_region">Tap a body part</div>
+        <div id="healthQuoteStrip" class="health-quote-strip" aria-live="polite"></div>
+      </div>
+
+      <div class="chips" id="systemicChips">
+        <button class="chip" data-region="skin">🩹 Skin</button>
+        <button class="chip" data-region="mind">🧠 Mind &amp; mood</button>
+        <button class="chip" data-region="general">🌡️ Fever / whole body</button>
+        <button class="chip" data-region="lungs">🫁 Breathing</button>
+      </div>
+    </div>
+
+    <div class="detail-col">
+      <div class="card empty-state" id="regionEmpty">
+        <div class="empty-ico">🧭</div>
+        <h2 data-i18n="pick_region">Tap a body part</h2>
+        <p data-i18n="pick_region_hint">Choose where it hurts and I will explain what to watch for.</p>
+      </div>
+      <div id="regionCard" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- Simple mode only (hidden by CSS otherwise): one large mic that hands the
+       user to the Ask tab and starts the same recogniser as #micBtn. There is
+       no second speech stack behind this button. -->
+  <button id="bodySimpleMic" class="simple-body-mic" type="button"
+          title="Tap to speak" aria-label="Tap to speak" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" focusable="false">
+      <rect x="9" y="2" width="6" height="12" rx="3"/>
+      <path d="M5 10v1a7 7 0 0 0 14 0v-1"/>
+      <line x1="12" y1="18" x2="12" y2="22"/>
+    </svg>
+  </button>
+</section>
+
+<!-- ================= ASK ================= -->
+<section class="panel" data-panel="chat">
+  <div class="chat-wrap card">
+    <div class="mode-chips" id="modeChips">
+      <button class="chip active" data-mode="triage">🩺 Symptom</button>
+      <button class="chip" data-mode="calm">🌊 Stress</button>
+      <button class="chip" data-mode="move">🏃 Routine</button>
+      <button class="chip" data-mode="care">🏥 Who to see</button>
+      <button class="chip" data-mode="general">💡 General</button>
+    </div>
+
+    <div class="thread" id="thread" aria-live="polite"></div>
+
+    <div class="composer">
+      <div class="voice-bar">
+        <button type="button" class="voice-chip" id="speakToggle" aria-pressed="false"
+                title="Read assistant answers aloud">🔊 Speak answers</button>
+        <button type="button" class="voice-chip voice-stop hidden" id="stopSpeakBtn">■ Stop speaking</button>
+        <span class="mic-status" id="micStatus" role="status" aria-live="polite"></span>
+      </div>
+      <div id="attachPreview" class="attach-preview hidden"></div>
+      <div class="composer-row">
+        <button class="icon-btn" id="micBtn" type="button" title="Speak" aria-label="Speak" aria-pressed="false">🎙️</button>
+        <label class="icon-btn" for="imgInput" title="Attach a photo">📷
+          <input type="file" id="imgInput" accept="image/*" hidden></label>
+        <textarea id="chatInput" rows="1" placeholder="Describe what you are feeling"
+                  data-i18n-placeholder="describe"></textarea>
+        <button class="send" id="sendBtn" type="button" data-i18n="send">Send</button>
+      </div>
+      <p class="fineprint" data-i18n="disclaimer">Not a doctor. Not a diagnosis.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CALM ================= -->
+<section class="panel" data-panel="calm">
+  <div class="card">
+    <h2>How is it hitting you right now?</h2>
+    <p class="muted">One line is enough. I will pick a technique, not a lecture.</p>
+    <div class="row">
+      <input id="moodInput" type="text" placeholder="e.g. exam tomorrow, can't stop my mind racing">
+      <button class="btn primary" id="moodBtn">Suggest</button>
+    </div>
+    <div id="crisisSlot"></div>
+  </div>
+
+  <div class="grid" id="protocolGrid"></div>
+
+  <div class="card hidden" id="playerCard">
+    <div class="player-head">
+      <div>
+        <h2 id="playerTitle">—</h2>
+        <p class="muted" id="playerWhy"></p>
+      </div>
+      <button class="btn ghost" id="playerClose">✕</button>
+    </div>
+    <div class="breath-stage">
+      <div class="breath-orb" id="breathOrb"><span id="breathCount">0</span></div>
+      <div class="breath-cue" id="breathCue">Ready</div>
+    </div>
+    <div class="progress"><div class="progress-bar" id="playerProgress"></div></div>
+    <div class="row center">
+      <button class="btn primary" id="playBtn" data-i18n="start">Start</button>
+      <button class="btn ghost" id="playVoice" title="Speak the cues">🔊 Voice</button>
+    </div>
+    <p class="muted" id="playerClosing"></p>
+  </div>
+</section>
+
+<!-- ================= MOVE ================= -->
+<section class="panel" data-panel="move">
+  <div class="card hidden" id="quickCard">
+    <h2 data-i18n="quick_title">Start with a ready-made plan</h2>
+    <p class="muted" data-i18n="quick_sub">One tap. No questions. You can build your own below.</p>
+    <div class="quick-grid" id="quickPlans"></div>
+  </div>
+  <div class="card">
+    <h2>Build a routine you will actually keep</h2>
+    <p class="muted">Answer five things. The plan is generated locally, so it works offline too.</p>
+    <div class="form-grid">
+      <label>Days per week
+        <input type="range" id="fDays" min="2" max="6" value="3">
+        <output id="fDaysOut">3</output></label>
+      <label>Minutes per session
+        <input type="range" id="fMinutes" min="10" max="60" step="5" value="20">
+        <output id="fMinutesOut">20</output></label>
+      <label>Where you're at
+        <select id="fLevel"></select></label>
+      <label>Equipment
+        <select id="fEquip"></select></label>
+      <label>Main goal
+        <select id="fGoal"></select></label>
+      <fieldset class="limits">
+        <legend>Anything that flares up?</legend>
+        <div id="fLimits" class="chips"></div>
+      </fieldset>
+    </div>
+    <button class="btn primary wide" id="planBtn" data-i18n="generate">Build my plan</button>
+  </div>
+  <div id="planOut"></div>
+</section>
+
+<!-- ================= CARE ================= -->
+<section class="panel" data-panel="care">
+  <div class="card">
+    ...
+...
+<div id="liveMapPanel" class="card" style="margin-bottom:14px;display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+    <strong id="liveMapTitle">Live map results</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a id="openGoogleMaps" class="btn" href="#" target="_blank" rel="noopener">Google Maps</a>
+      <a id="openAppleMaps" class="btn" href="#" target="_blank" rel="noopener">Apple Maps</a>
+    </div>
+  </div>
+  <iframe id="liveMapFrame"
+          title="Live specialist map"
+          width="100%"
+          height="360"
+          style="border:0;border-radius:12px;background:#0b1220"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"></iframe>
+  <p class="muted" style="margin-top:8px">
+    Live map search of real clinics near you. Sample directory cards below are placeholders until partner data or Places API is connected.
+  </p>
+</div>
+<div id="providerList" class="grid"></div><div class="notice" id="careNotice"></div>
+    <div class="filters">
+      <label>Specialty <select id="cSpecialty"></select></label>
+      <label>City <select id="cCity"></select></label>
+      <label>Mode <select id="cMode"></select></label>
+      <button class="btn" id="cSearch">Search</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Your requests</h2>
+    <div id="apptList"></div>
+  </div>
+</section>
+
+<!-- ================= LOG ================= -->
+<section class="panel" data-panel="log">
+  <div class="card">
+    <h2 id="profileHeading">Your profile</h2>
+    <div class="form-grid">
+      <label><span data-i18n="your_name">Your name</span>
+        <input type="text" id="pName" placeholder="Name"></label>
+      <label>You are
+        <select id="pRole">
+          <option value="student">Student</option>
+          <option value="worker">Working</option>
+          <option value="other">Other</option>
+        </select></label>
+      <label>Relationship
+        <select id="pRelation">
+          <option value="self">Myself</option>
+          <option value="parent">Parent</option>
+          <option value="child">Child</option>
+          <option value="elder">Elder</option>
+        </select>
+      </label>
+      <label>Age band
+        <select id="pAge">
+          <option value="under18">Under 18</option>
+          <option value="adult" selected>18–59</option>
+          <option value="senior">60+</option>
+        </select></label>
+      <label>City <input type="text" id="pCity" placeholder="City"></label>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="pSave" data-i18n="save">Save</button>
+      <button type="button" id="pCancel" class="btn-cancel">Cancel</button>
+    </div>
+    <p class="fineprint">Stored on this machine only, in a local SQLite file. Your account never leaves this device and nothing is synced to a server.</p>
+    <!-- Held apart from Save/Cancel on purpose: a destructive control should not
+         sit adjacent to the one people click reflexively. -->
+    <!-- Trusted contacts. Stored in this browser only, per profile — never sent
+         to the server, and never dialled without a deliberate tap. -->
+    <div class="contacts-zone">
+      <h3 id="contactsHeading">Trusted contacts (max 3)</h3>
+      <div id="contactList"></div>
+      <div class="row">
+        <input type="text" id="cName" placeholder="Name" maxlength="40" aria-label="Contact name" data-i18n-placeholder="sos_contact_name">
+        <input type="tel" id="cPhone" placeholder="Phone number" maxlength="24" aria-label="Contact phone number" data-i18n-placeholder="sos_contact_phone">
+        <button type="button" class="btn" id="cAdd" data-i18n="sos_add_contact">Add trusted contact</button>
+      </div>
+      <div id="contactError" class="msg-meta-error hidden" role="alert"></div>
+      <p class="fineprint">Saved in this browser only, for this profile. Health will not call
+        automatically — you tap to dial.</p>
+    </div>
+
+    <div class="danger-zone">
+      <button type="button" id="pDelete" class="btn-danger" data-i18n="del_profile_btn">Delete Profile</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Add a note</h2>
+    <div class="row">
+      <input type="text" id="logText" placeholder="e.g. headache after 4h of screens, mild">
+      <select id="logKind">
+        <option value="symptom">Symptom</option>
+        <option value="mood">Mood</option>
+        <option value="routine">Routine</option>
+        <option value="note">Note</option>
+      </select>
+      <button class="btn" id="logAdd">Add</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>History</h2>
+    <div id="logList"></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ================= MODALS ================= -->
+<div class="modal hidden" id="sosModal" role="dialog" aria-modal="true" aria-labelledby="sosTitle">
+  <div class="modal-card">
+    <h2 id="sosTitle">Emergency numbers</h2>
+    <label class="inline">Region
+      <select id="sosRegion">
+        <option value="IN">India</option>
+        <option value="US">United States</option>
+        <option value="GB">United Kingdom</option>
+        <option value="EU">European Union</option>
+        <option value="XX">Elsewhere</option>
+      </select>
+    </label>
+    <div id="sosList"></div>
+    <div id="sosContacts"></div>
+    <p class="sos-disclaimer" id="sosDisclaimer">Health will not call automatically. Tap a number to dial.</p>
+    <p class="fineprint">If someone is unconscious, struggling to breathe, or bleeding heavily — call now, do not read further.</p>
+    <button class="btn primary wide" id="sosClose">Close</button>
+  </div>
+</div>
+
+<div class="modal hidden" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  <div class="modal-card">
+    <h2 id="welcomeTitle">Welcome to Health</h2>
+    <p class="muted">Pick a language and tell me who you are. You can change both later.</p>
+    <label class="inline">Language <select id="wLang"></select></label>
+    <label class="inline">Name <input type="text" id="wName" placeholder="What should I call you?"></label>
+    <label class="inline">You are
+      <select id="wRole">
+        <option value="student">A student</option>
+        <option value="worker">Working</option>
+        <option value="other">Other</option>
+      </select></label>
+    <div class="callout" id="welcomeBlurb">
+      Health explains symptoms, flags what needs a doctor, and helps you prepare.
+      It does not diagnose and does not replace medical care.
+    </div>
+    <button class="btn primary wide" id="wStart">Start</button>
+  </div>
+</div>
+
+<div class="modal hidden" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal-card">
+    <h2 id="deleteTitle" data-i18n="del_confirm_title">Delete Profile?</h2>
+    <p class="muted" id="deleteWho"></p>
+    <div class="callout callout-danger">
+<span data-i18n="del_confirm_body">This permanently deletes all logs, plans, and appointments. This cannot be undone.</span>
+    </div>
+    <div id="deleteError" class="msg-meta-error hidden" role="alert"></div>
+    <div class="row">
+      <button type="button" class="btn-danger" id="deleteConfirm" data-i18n="del_confirm_yes">Yes, delete</button>
+      <button type="button" class="btn" id="deleteCancel" data-i18n="del_cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/human3d.js"></script>
+<script src="/static/app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

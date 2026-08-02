@@ -1,0 +1,24 @@
+# Health
+#
+# The app runs on the standard library alone. Everything below is optional and
+# only unlocks a specific capability.
+
+# Claude (recommended) — enables full multilingual conversation + image input.
+anthropic>=0.40.0
+
+# OpenAI-compatible endpoints: OpenAI, Ollama, Groq, OpenRouter, vLLM, LM Studio.
+openai>=1.40.0
+
+# Reads .env so you do not have to export variables by hand.
+#
+# CVE-2026-28684: below 1.2.2, set_key()/unset_key() follow symlinks when
+# rewriting a .env and can overwrite arbitrary files (local, integrity/DoS,
+# no confidentiality impact). This app only ever calls load_dotenv(), so the
+# vulnerable path is unreachable here.
+#
+# The fix ships only for Python 3.10+ — upstream dropped 3.9 in that release,
+# so a bare >=1.2.2 floor makes this file uninstallable on 3.9. The marker
+# takes the patched build wherever the interpreter allows it. On 3.9 no fixed
+# version exists at all; upgrade the interpreter if you ever add a write call.
+python-dotenv>=1.2.2; python_version >= "3.10"
+python-dotenv>=1.0.0; python_version <  "3.10"

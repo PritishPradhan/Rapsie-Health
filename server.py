@@ -1,0 +1,1056 @@
+#!/usr/bin/env python3
+"""
+Health server.
+
+Standard library only — no Flask, no FastAPI, no build step. Runs on the
+Python 3.9 that ships with macOS. `pip install anthropic` unlocks Claude;
+without it the app still runs in offline mode.
+
+    python3 server.py            # http://127.0.0.1:8770
+    python3 server.py --port 9000 --host 0.0.0.0
+
+Binds to localhost by default. Accounts are local: passwords are hashed with
+PBKDF2 and every personal endpoint is scoped to the signed-in user. Emergency
+numbers, triage and the crisis path stay public and unthrottled by design.
+Do not expose this to a network you do not control.
+"""
+
+import argparse
+import json
+import logging
+import mimetypes
+import os
+import posixpath
+import secrets
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+from collections import defaultdict, deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional, Tuple
+
+BASE_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE_DIR))
+
+try:
+    from dotenv import load_dotenv  # optional
+    load_dotenv(BASE_DIR / ".env")
+    load_dotenv(BASE_DIR.parent / ".env")
+except ImportError:
+    pass
+
+import bodymap          # noqa: E402
+import brain            # noqa: E402
+import care             # noqa: E402
+import fitness          # noqa: E402
+import i18n             # noqa: E402
+import safety           # noqa: E402
+import store            # noqa: E402
+import wellness         # noqa: E402
+
+STATIC_DIR = BASE_DIR / "static"
+MAX_BODY = 8 * 1024 * 1024  # 8 MB, enough for one base64 photo
+
+# ---------------------------------------------------------------------------
+# Observability
+#
+# What is logged: method, path, status, duration, and a short request id.
+#
+# What is deliberately NOT logged, on a health app, ever: query strings (they
+# carry profile_id), request or response bodies (symptom text, names, emails),
+# the Cookie header (a logged session token is a logged credential), and the
+# client IP unless explicitly switched on. A log file that quietly accumulates
+# "usr_ab12 reported crushing chest pain" is a second copy of the medical record
+# with none of its protections — the path alone tells you what was used without
+# telling you who or what about.
+#
+# The file is rotated and lives under logs/, which .gitignore excludes.
+# ---------------------------------------------------------------------------
+
+LOG_DIR = Path(os.getenv("HEALTH_LOG_DIR", str(BASE_DIR / "logs")))
+LOG_FILE = LOG_DIR / "health.log"
+LOG_MAX_BYTES = int(os.getenv("HEALTH_LOG_MAX_BYTES", str(2 * 1024 * 1024)))
+LOG_BACKUPS = int(os.getenv("HEALTH_LOG_BACKUPS", "5"))
+LOG_CLIENT_IP = os.getenv("HEALTH_LOG_CLIENT_IP", "").strip().lower() in ("1", "true", "yes")
+
+log = logging.getLogger("health")
+
+
+def _setup_logging() -> None:
+    log.setLevel(getattr(logging, os.getenv("HEALTH_LOG_LEVEL", "INFO").upper(), logging.INFO))
+    log.propagate = False
+    if log.handlers:
+        return
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        os.chmod(LOG_DIR, 0o700)
+        fh = RotatingFileHandler(
+            str(LOG_FILE), maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUPS,
+            encoding="utf-8")
+        fh.setFormatter(fmt)
+        log.addHandler(fh)
+        try:
+            os.chmod(LOG_FILE, 0o600)
+        except OSError:
+            pass
+    except Exception:
+        pass                      # unwritable log directory must not stop boot
+    if os.getenv("HEALTH_VERBOSE"):
+        sh = logging.StreamHandler(sys.stderr)
+        sh.setFormatter(fmt)
+        log.addHandler(sh)
+
+# Hostnames this server will answer to. Anything else is a rebinding attempt.
+# main() adds the value of --host when it is not a loopback address, so a
+# deliberate LAN bind still works; a hostile domain resolving to 127.0.0.1
+# does not. Extend with HEALTH_ALLOWED_HOSTS=a.example,b.example if you front
+# this with a reverse proxy.
+ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]", ""}
+ALLOWED_HOSTS.update(
+    h.strip().lower()
+    for h in os.getenv("HEALTH_ALLOWED_HOSTS", "").split(",")
+    if h.strip()
+)
+
+# Same-origin everything, with the two exceptions this app actually needs:
+# data: images (the camera/photo attachment is passed to the model as a data
+# URI) and the Google Maps embed in the Care tab. script-src stays strict —
+# there are no inline <script> blocks, so 'unsafe-inline' is not needed and
+# leaving it out is what makes this policy worth having. style-src does keep
+# 'unsafe-inline': there is an inline <style> block, style="" attributes, and
+# app.js sets .style.* at runtime, so removing it would be a rewrite, and
+# injected CSS is a far smaller prize than injected script.
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self'; "
+    "connect-src 'self'; "
+    "frame-src https://www.google.com; "
+    "form-action 'self'; "
+    "base-uri 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'"
+)
+
+
+# ---------------------------------------------------------------------------
+# Request body schemas
+#
+# Checked before a handler runs. The previous behaviour was to coerce: store.py
+# does .strip()[:60], so a 5,000-character name became a silent 60-character one
+# with an HTTP 200, and a name that arrived as a dict blew up on .strip() deep in
+# the store and surfaced as a 500 with a traceback in the log. Both are now a 400
+# naming the field.
+#
+# Length limits are set to store.py's existing truncation points exactly, so
+# nothing that used to round-trip intact starts failing — only input that would
+# have been silently altered. Free-text chat matches brain.MAX_MESSAGE_CHARS for
+# the same reason. Fields not listed are passed through untouched; this rejects
+# what it knows about rather than pretending to be a whitelist it is not.
+# ---------------------------------------------------------------------------
+
+_STR, _INT, _BOOL, _LIST, _DICT = "str", "int", "bool", "list", "dict"
+
+BODY_SCHEMAS: Dict[Tuple[str, str], Dict[str, Tuple[str, Optional[int]]]] = {
+    ("POST", "/api/auth/signup"): {"email": (_STR, 254), "password": (_STR, 200)},
+    ("POST", "/api/auth/login"): {"email": (_STR, 254), "password": (_STR, 200)},
+    ("POST", "/api/profile"): {
+        "id": (_STR, 40), "name": (_STR, 60), "role": (_STR, 20),
+        "age_band": (_STR, 20), "language": (_STR, 12), "city": (_STR, 60),
+        "relation": (_STR, 12),
+    },
+    ("POST", "/api/profile/delete"): {"profile_id": (_STR, 40)},
+    ("POST", "/api/chat"): {
+        "message": (_STR, 4000), "lang": (_STR, 12), "mode": (_STR, 20),
+        "profile_id": (_STR, 40), "region": (_STR, 60), "severity": (_STR, 20),
+        "history": (_LIST, 100), "image": (_STR, 8_000_000),
+        "duration_days": (_INT, None),
+    },
+    ("POST", "/api/region"): {
+        "region": (_STR, 60), "lang": (_STR, 12),
+        "profile_id": (_STR, 40), "translate": (_BOOL, None),
+    },
+    ("POST", "/api/triage"): {
+        "text": (_STR, 4000), "severity": (_STR, 20), "duration_days": (_INT, None),
+    },
+    ("POST", "/api/wellness/suggest"): {
+        "mood": (_STR, 60), "pressure": (_STR, 60), "lang": (_STR, 12),
+        "profile_id": (_STR, 40),
+    },
+    ("POST", "/api/fitness/plan"): {
+        "profile_id": (_STR, 40), "lang": (_STR, 12), "equipment": (_STR, 20),
+        "limits": (_LIST, 40), "days": (_INT, None), "minutes": (_INT, None),
+    },
+    ("POST", "/api/care/book"): {
+        "profile_id": (_STR, 40), "provider_id": (_STR, 60),
+        "slot": (_STR, 40), "reason": (_STR, 500),
+    },
+    ("POST", "/api/care/cancel"): {"appointment_id": (_STR, 40)},
+    ("POST", "/api/log"): {
+        "profile_id": (_STR, 40), "kind": (_STR, 20), "region": (_STR, 60),
+        "summary": (_STR, 400), "severity": (_STR, 20), "detail": (_STR, 4000),
+    },
+    ("POST", "/api/log/delete"): {"entry_id": (_STR, 40)},
+}
+
+_PY_TYPES = {
+    _STR: str, _INT: int, _BOOL: bool, _LIST: list, _DICT: dict,
+}
+
+
+def validate_body(method: str, path: str, body: Dict[str, Any]) -> None:
+    """Reject on type or length mismatch. Raises ApiError(400)."""
+    schema = BODY_SCHEMAS.get((method, path))
+    if not schema:
+        return
+    for field, (kind, limit) in schema.items():
+        if field not in body or body[field] is None:
+            continue
+        value = body[field]
+        expected = _PY_TYPES[kind]
+        # bool is a subclass of int in Python; an int field must not accept True.
+        if kind == _INT and isinstance(value, bool):
+            raise ApiError("Field '%s' must be a number." % field, 400)
+        if not isinstance(value, expected):
+            raise ApiError(
+                "Field '%s' must be a %s." % (field, kind), 400)
+        if limit is not None and len(value) > limit:
+            raise ApiError(
+                "Field '%s' exceeds the maximum of %d." % (field, limit), 400)
+
+
+# ---------------------------------------------------------------------------
+# Rate limiting
+#
+# Sliding window per client IP, per endpoint class. Thresholds come from the
+# environment so nothing is baked in.
+#
+# Two safety carve-outs, both deliberate: /api/emergency (the SOS number card)
+# and /api/triage (the red-flag engine, pure Python, no model call) are never
+# throttled. Someone hitting SOS repeatedly because they are panicking must not
+# be met with a 429. /api/chat *is* limited because it spends money on a model
+# call, but the ceiling is set far above what a distressed human types.
+# ---------------------------------------------------------------------------
+
+RL_ENABLED = os.getenv("HEALTH_RATE_LIMIT", "1").strip().lower() not in ("0", "false", "no")
+RL_WINDOW = int(os.getenv("HEALTH_RL_WINDOW", "60"))
+RL_LIMITS = {
+    "auth": int(os.getenv("HEALTH_RL_AUTH", "10")),     # credential endpoints
+    "model": int(os.getenv("HEALTH_RL_MODEL", "20")),   # calls a paid model
+    "write": int(os.getenv("HEALTH_RL_WRITE", "60")),   # mutates the database
+    "read": int(os.getenv("HEALTH_RL_READ", "240")),    # cheap local reads
+}
+# /api/health joins the exempt set: a monitor polling it must never be the
+# reason the app looks unhealthy.
+RL_EXEMPT = {"/api/emergency", "/api/triage", "/api/health"}
+RL_MODEL_PATHS = {"/api/chat", "/api/region", "/api/wellness/suggest"}
+# Login and signup get their own, much tighter budget. A password guess costs
+# the attacker one request and costs us a 250ms PBKDF2 verification, so the
+# generic write limit would allow both a feasible brute force and a cheap CPU
+# drain. Logout is not here: it is idempotent and locking someone out of
+# signing out is worse than the traffic it saves.
+RL_AUTH_PATHS = {"/api/auth/login", "/api/auth/signup"}
+
+_rl_hits: Dict[Tuple[str, str], deque] = defaultdict(deque)
+_rl_lock = threading.Lock()
+
+
+def _rate_class(method: str, path: str) -> Optional[str]:
+    if not RL_ENABLED or path in RL_EXEMPT or not path.startswith("/api"):
+        return None
+    if path in RL_AUTH_PATHS:
+        return "auth"
+    if path in RL_MODEL_PATHS:
+        return "model"
+    return "write" if method == "POST" else "read"
+
+
+def rate_limit_retry_after(client: str, method: str, path: str) -> Optional[int]:
+    """Return seconds to wait if this request should be refused, else None."""
+    cls = _rate_class(method, path)
+    if cls is None:
+        return None
+    limit = RL_LIMITS[cls]
+    now = time.monotonic()
+    with _rl_lock:
+        hits = _rl_hits[(client, cls)]
+        while hits and now - hits[0] > RL_WINDOW:
+            hits.popleft()
+        if len(hits) >= limit:
+            return max(1, int(RL_WINDOW - (now - hits[0])) + 1)
+        hits.append(now)
+    return None
+
+
+class ApiError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+# ---------------------------------------------------------------------------
+# Handlers
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Authentication and row-level scoping
+#
+# The signed-in user is held in a thread-local rather than threaded through all
+# 21 handler signatures. ThreadingHTTPServer gives one thread per request, so
+# the value cannot leak between callers; _dispatch sets it and always clears it.
+#
+# Everything personal goes through require_profile(), which is the only place
+# row-level ownership is decided. It answers 404 rather than 403 on a profile
+# owned by someone else, so the status code cannot be used to discover which
+# profile ids exist.
+# ---------------------------------------------------------------------------
+
+SESSION_COOKIE = "health_session"
+_CTX = threading.local()
+
+# Reference data, safety endpoints and the auth routes themselves stay open.
+# /api/chat is deliberately open: it is the crisis path, and a helpline must
+# never sit behind a sign-in. Unauthenticated chat simply carries no profile.
+PUBLIC_PATHS = {
+    "/api/bootstrap", "/api/ui", "/api/emergency", "/api/triage", "/api/region",
+    "/api/wellness", "/api/care/providers", "/api/chat",
+    "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me",
+    "/api/health",
+}
+
+
+def current_user() -> Optional[Dict[str, Any]]:
+    return getattr(_CTX, "user", None)
+
+
+def require_user() -> Dict[str, Any]:
+    user = current_user()
+    if not user:
+        raise ApiError("Sign in to continue.", 401)
+    return user
+
+
+def require_profile(profile_id: str) -> str:
+    """The row-level gate. Returns the id only if the signed-in user owns it."""
+    user = require_user()
+    pid = (profile_id or "").strip()
+    if not pid or not store.owns_profile(user["id"], pid):
+        raise ApiError("Profile not found.", 404)
+    return pid
+
+
+def _valid_email(value: str) -> bool:
+    value = (value or "").strip()
+    return 2 < len(value) <= 254 and value.count("@") == 1 and "." in value.split("@")[1]
+
+
+def h_auth_signup(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    email = (body.get("email") or "").strip()
+    password = body.get("password") or ""
+    if not _valid_email(email):
+        raise ApiError("Enter a valid email address.", 400)
+    if len(password) < 8:
+        raise ApiError("Password must be at least 8 characters.", 400)
+    user = store.create_user(email, password)
+    if user is None:
+        raise ApiError("That email is already registered.", 409)
+    # Profiles created before accounts existed belong to whoever sets up the
+    # first account — otherwise upgrading would strand an existing family's
+    # history behind a login nobody owns.
+    adopted = store.claim_unowned_profiles(user["id"])
+    _CTX.set_cookie = store.create_session(user["id"])
+    return {"user": {"email": user["email"]}, "adopted_profiles": adopted}
+
+
+def h_auth_login(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    user = store.verify_user(body.get("email") or "", body.get("password") or "")
+    if user is None:
+        # One message for both "no such account" and "wrong password".
+        raise ApiError("Email or password is incorrect.", 401)
+    _CTX.set_cookie = store.create_session(user["id"])
+    return {"user": {"email": user["email"]}}
+
+
+def h_auth_logout(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    store.delete_session(getattr(_CTX, "token", "") or "")
+    _CTX.clear_cookie = True
+    return {"ok": True}
+
+
+def h_auth_me(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    user = current_user()
+    return {"user": {"email": user["email"]} if user else None}
+
+
+_STARTED_AT = time.time()
+
+
+def h_health(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Liveness/readiness. Deliberately thin: whether the process is up and the
+    database answers. No versions, no paths, no model name, no counts — a health
+    check is reachable by anything that can reach the port, so it should not be
+    a free reconnaissance endpoint."""
+    db_ok = store.integrity_ok()
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "database": "ok" if db_ok else "error",
+        "uptime_seconds": int(time.time() - _STARTED_AT),
+    }
+
+
+def h_bootstrap(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    lang = query.get("lang", i18n.DEFAULT_LANG)
+    region_code = query.get("region", "IN")
+    return {
+        "app": i18n.APP_NAME,
+        "brand": i18n.brand_name(lang),
+        "languages": i18n.catalog(),
+        "ui": i18n.ui_strings(lang),
+        "ui_translated": lang in i18n.TRANSLATED_UI,
+        "regions": {
+            "front": bodymap.list_regions("front"),
+            "back": bodymap.list_regions("back"),
+        },
+        "wellness": wellness.list_protocols(),
+        "fitness_options": fitness.options(),
+        "care": care.directory_meta(),
+        "emergency": safety.emergency_numbers(region_code),
+        "model": brain.status(),
+        "disclaimer": safety.DISCLAIMER,
+    }
+
+
+def h_ui(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    lang = query.get("lang", i18n.DEFAULT_LANG)
+    return {
+        "ui": i18n.ui_strings(lang),
+        "translated": lang in i18n.TRANSLATED_UI,
+        "language": i18n.get_language(lang),
+        "brand": i18n.brand_name(lang),
+    }
+
+
+def h_profile(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    user = require_user()
+    profile = store.upsert_profile(body or {}, user["id"])
+    if profile is None:                  # id supplied that the caller does not own
+        raise ApiError("Profile not found.", 404)
+    return {"profile": profile}
+
+def h_profiles(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    user = require_user()
+    return {
+        "profiles": store.list_profiles(user["id"]),
+        "relations": list(store.RELATIONS),
+    }
+
+
+def h_profile_delete(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    user = require_user()
+    pid = (body.get("profile_id") or "").strip()
+    if not store.delete_profile(pid, user["id"]):
+        raise ApiError("Profile not found.", 404)
+    return {"deleted": True}
+
+def h_chat(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    message = body.get("message", "")
+    profile_id = body.get("profile_id", "")
+    # Chat is open so the crisis path stays reachable without a login. A profile
+    # only attaches when the caller is signed in and actually owns it; otherwise
+    # the conversation proceeds with no personal context rather than failing.
+    user = current_user()
+    profile = (store.get_profile(profile_id, user["id"])
+               if profile_id and user else None)
+    if not profile:
+        profile_id = ""
+
+    context = {
+        "region": body.get("region", ""),
+        "severity": body.get("severity", ""),
+        "duration_days": body.get("duration_days"),
+        "profile": profile or {},
+    }
+    result = brain.ask(
+        message=message,
+        lang=body.get("lang", i18n.DEFAULT_LANG),
+        mode=body.get("mode", "general"),
+        history=body.get("history") or [],
+        context=context,
+        image=body.get("image"),
+        region_code=body.get("region_code", "IN"),
+    )
+
+    # Auto-log symptom conversations so the Log tab is useful without extra taps.
+    if profile_id and message and body.get("mode") in ("triage", "general"):
+        try:
+            store.add_entry(
+                profile_id, "symptom",
+                region=body.get("region", ""),
+                summary=message[:200],
+                severity=result["triage"]["band"],
+                detail="",
+            )
+        except Exception:
+            pass
+
+    if result.get("crisis"):
+        result["crisis"]["numbers"] = safety.emergency_numbers(body.get("region_code", "IN"))
+    return result
+
+
+def h_region(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    region_id = body.get("region") or query.get("region", "")
+    lang = body.get("lang") or query.get("lang", i18n.DEFAULT_LANG)
+    translate = bool(body.get("translate", True))
+    region = bodymap.get_region(region_id)
+    if not region:
+        raise ApiError("Unknown body region.", 404)
+    if not translate:
+        return {"region": region, "intro": "", "provider": "offline"}
+    profile_id = body.get("profile_id", "")
+    user = current_user()
+    profile = (store.get_profile(profile_id, user["id"])
+               if profile_id and user else None)
+    return brain.explain_region(region_id, lang=lang, profile=profile)
+
+
+def h_wellness_get(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    pid = query.get("id", "")
+    if pid:
+        proto = wellness.get_protocol(pid)
+        if not proto:
+            raise ApiError("Unknown protocol.", 404)
+        return {"protocol": proto}
+    return {"protocols": wellness.list_protocols(query.get("family", ""))}
+
+
+def h_wellness_suggest(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    picks = wellness.suggest(
+        mood=body.get("mood", ""),
+        pressure=body.get("pressure", ""),
+        role=body.get("role", "student"),
+    )
+    protocols = [wellness.get_protocol(p) for p in picks]
+    out: Dict[str, Any] = {"protocols": [p for p in protocols if p]}
+
+    if body.get("profile_id"):
+        try:
+            store.add_entry(
+                require_profile(body["profile_id"]), "mood",
+                summary=(body.get("mood", "") + " / " + body.get("pressure", ""))[:200],
+            )
+        except Exception:
+            pass
+
+    note = (body.get("mood", "") + " " + body.get("pressure", "")).strip()
+    if safety.crisis_detected(note):
+        out["crisis"] = safety.crisis_message(body.get("region_code", "IN"))
+    return out
+
+
+def h_fitness_plan(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    profile_id = require_profile(body.get("profile_id", "")) if body.get("profile_id") else ""
+    user = current_user()
+    stored = store.get_profile(profile_id, user["id"]) if profile_id and user else None
+    spec = dict(body or {})
+    if stored:
+        spec.setdefault("role", stored.get("role", "student"))
+        spec.setdefault("name", stored.get("name", ""))
+
+    plan = fitness.build_plan(spec)
+    coaching = ""
+    if body.get("coach", True):
+        try:
+            coaching = brain.coach_plan(plan, lang=body.get("lang", i18n.DEFAULT_LANG),
+                                        profile=stored)
+        except Exception:
+            coaching = ""
+    plan["coaching"] = coaching
+
+    if profile_id:
+        try:
+            store.save_plan(profile_id, "fitness", json.dumps(plan))
+        except Exception:
+            pass
+    return {"plan": plan}
+
+
+def h_fitness_latest(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    profile_id = require_profile(query.get("profile_id", "")) if query.get("profile_id") else ""
+    row = store.latest_plan(profile_id, "fitness") if profile_id else None
+    if not row:
+        return {"plan": None}
+    try:
+        return {"plan": json.loads(row["payload"])}
+    except Exception:
+        return {"plan": None}
+
+
+def h_providers(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "meta": care.directory_meta(),
+        "providers": care.find_providers(
+            specialty=query.get("specialty", ""),
+            city=query.get("city", ""),
+            mode=query.get("mode", ""),
+            language=query.get("language", ""),
+        ),
+    }
+
+
+def h_book(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    if not (body.get("profile_id") or "").strip():
+        raise ApiError("Create a profile before booking.", 400)
+    profile_id = require_profile(body.get("profile_id", ""))
+    try:
+        record = care.request_appointment(
+            profile_id=profile_id,
+            provider_id=body.get("provider_id", ""),
+            slot=body.get("slot", ""),
+            reason=body.get("reason", ""),
+        )
+    except store.SlotTaken as exc:
+        raise ApiError(str(exc), 409)
+    except ValueError as exc:
+        raise ApiError(str(exc), 400)
+    return {"appointment": record}
+
+
+def h_appointments(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    if not query.get("profile_id"):
+        return {"appointments": []}
+    return {"appointments": care.my_appointments(require_profile(query["profile_id"]))}
+
+
+def h_cancel(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    ok = care.cancel(require_profile(body.get("profile_id", "")),
+                     body.get("appointment_id", ""))
+    if not ok:
+        raise ApiError("Appointment not found.", 404)
+    return {"cancelled": True}
+
+
+def h_log_add(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    if not (body.get("profile_id") or "").strip():
+        raise ApiError("Create a profile first.", 400)
+    profile_id = require_profile(body.get("profile_id", ""))
+    entry = store.add_entry(
+        profile_id,
+        body.get("kind", "note"),
+        region=body.get("region", ""),
+        summary=body.get("summary", ""),
+        severity=body.get("severity", ""),
+        detail=body.get("detail", ""),
+    )
+    return {"entry": entry}
+
+
+def h_log_list(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    if not query.get("profile_id"):
+        return {"entries": []}
+    profile_id = require_profile(query["profile_id"])
+    return {"entries": store.list_entries(profile_id, query.get("kind", ""),
+                                          int(query.get("limit", "50") or 50))}
+
+
+def h_log_delete(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    ok = store.delete_entry(require_profile(body.get("profile_id", "")),
+                            body.get("entry_id", ""))
+    if not ok:
+        raise ApiError("Entry not found.", 404)
+    return {"deleted": True}
+
+
+def h_emergency(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    return {"emergency": safety.emergency_numbers(query.get("region", "IN"))}
+
+
+def h_triage(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    text = body.get("text", "")
+    result = safety.triage(text, body.get("severity", ""), body.get("duration_days"))
+    out: Dict[str, Any] = {"triage": result}
+    if safety.crisis_detected(text):
+        out["crisis"] = safety.crisis_message(body.get("region_code", "IN"))
+    return out
+
+
+ROUTES: Dict[Tuple[str, str], Callable[[Dict[str, str], Dict[str, Any]], Dict[str, Any]]] = {
+    ("POST", "/api/auth/signup"): h_auth_signup,
+    ("POST", "/api/auth/login"): h_auth_login,
+    ("POST", "/api/auth/logout"): h_auth_logout,
+    ("GET", "/api/auth/me"): h_auth_me,
+    ("GET", "/api/health"): h_health,
+    ("GET", "/api/bootstrap"): h_bootstrap,
+    ("GET", "/api/ui"): h_ui,
+    ("POST", "/api/profile"): h_profile,
+("GET", "/api/profiles"): h_profiles,
+("POST", "/api/profile/delete"): h_profile_delete,
+    ("POST", "/api/chat"): h_chat,
+    ("POST", "/api/region"): h_region,
+    ("GET", "/api/region"): h_region,
+    ("GET", "/api/wellness"): h_wellness_get,
+    ("POST", "/api/wellness/suggest"): h_wellness_suggest,
+    ("POST", "/api/fitness/plan"): h_fitness_plan,
+    ("GET", "/api/fitness/plan"): h_fitness_latest,
+    ("GET", "/api/care/providers"): h_providers,
+    ("POST", "/api/care/book"): h_book,
+    ("GET", "/api/care/appointments"): h_appointments,
+    ("POST", "/api/care/cancel"): h_cancel,
+    ("POST", "/api/log"): h_log_add,
+    ("GET", "/api/log"): h_log_list,
+    ("POST", "/api/log/delete"): h_log_delete,
+    ("GET", "/api/emergency"): h_emergency,
+    ("POST", "/api/triage"): h_triage,
+}
+
+
+# ---------------------------------------------------------------------------
+# HTTP plumbing
+# ---------------------------------------------------------------------------
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Health"
+    # BaseHTTPRequestHandler appends sys_version to server_version, so the
+    # default Server header advertises the exact Python build ("Python/3.9.6").
+    # That is free reconnaissance for anyone probing a known interpreter CVE.
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        if os.getenv("HEALTH_VERBOSE"):
+            sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+
+    # -- helpers --
+
+    def _cookie(self, name: str) -> str:
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            key, _, value = part.strip().partition("=")
+            if key == name:
+                return value.strip()
+        return ""
+
+    def _auth_cookie_header(self) -> Optional[Dict[str, str]]:
+        """HttpOnly so script cannot read the token even through an XSS; SameSite
+        =Strict so it is not attached to cross-site requests at all, which is a
+        second lock on the CSRF door alongside the JSON content-type rule."""
+        token = getattr(_CTX, "set_cookie", None)
+        if token:
+            return {"Set-Cookie":
+                    "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d"
+                    % (SESSION_COOKIE, token, int(store.SESSION_TTL))}
+        if getattr(_CTX, "clear_cookie", False):
+            return {"Set-Cookie":
+                    "%s=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" % SESSION_COOKIE}
+        return None
+
+    def _send_security_headers(self) -> None:
+        """One place for the headers every response needs, so the JSON and static
+        paths cannot drift apart. No CSP here — this page uses inline handlers
+        and an inline SVG body map, so a policy has to be written against that
+        surface and tested, not guessed at."""
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # Health answers and a symptom log are not something to render inside
+        # someone else's frame. frame-ancestors in the CSP says the same thing
+        # for modern browsers; this covers the ones that only know the header.
+        self.send_header("X-Frame-Options", "DENY")
+        # Nothing here should ever announce which body region the user tapped
+        # to an outbound host.
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", CSP)
+
+    def _send_json(self, payload: Dict[str, Any], status: int = 200,
+                   extra: Optional[Dict[str, str]] = None) -> None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        _CTX.status = status
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        # Quoted back to the user on an error so a support question can be
+        # matched to one line in the log without them describing symptoms.
+        if getattr(_CTX, "rid", None):
+            self.send_header("X-Request-Id", _CTX.rid)
+        for key, value in (extra or {}).items():
+            self.send_header(key, value)
+        self._send_security_headers()
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _read_body(self) -> Dict[str, Any]:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return {}
+        if length <= 0:
+            return {}
+        if length > MAX_BODY:
+            raise ApiError("Request too large.", 413)
+        raw = self.rfile.read(length)
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except Exception:
+            raise ApiError("Invalid JSON body.", 400)
+        return parsed if isinstance(parsed, dict) else {}
+
+    def _serve_static(self, path: str) -> None:
+        rel = path.lstrip("/") or "index.html"
+        if rel.startswith("static/"):
+            rel = rel[len("static/"):]
+        # Normalise and refuse anything that escapes STATIC_DIR.
+        rel = posixpath.normpath(rel).lstrip("/")
+        target = (STATIC_DIR / rel).resolve()
+        try:
+            target.relative_to(STATIC_DIR.resolve())
+        except ValueError:
+            self._send_json({"error": "Not found"}, 404)
+            return
+        if not target.is_file():
+            self._send_json({"error": "Not found"}, 404)
+            return
+
+        ctype, _ = mimetypes.guess_type(str(target))
+        data = target.read_bytes()
+        _CTX.status = 200
+        self.send_response(200)
+        self.send_header("Content-Type", ctype or "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self._send_security_headers()
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _guard_request(self, method: str) -> Optional[str]:
+        """Reject requests a browser on another site could have forged.
+
+        Three separate holes, all reachable from any page the user happens to
+        have open while this server is running:
+
+        1. DNS rebinding. A hostile domain with a 1-second TTL that re-resolves
+           to 127.0.0.1 is *same-origin* as far as the browser is concerned, so
+           CORS never applies and the attacker reads every profile and symptom
+           entry. Pinning Host to the loopback names is the standard defence.
+
+        2. CSRF via a "simple request". `Content-Type: text/plain` is exempt
+           from CORS preflight, and _read_body() json.loads() the body whatever
+           the content type says — so a plain HTML form on any site could
+           create and delete profiles. Verified against this server before the
+           fix: a cross-origin POST created a profile, and a second one deleted
+           it along with its entries. Requiring application/json forces a
+           preflight the browser will refuse to send cross-origin.
+
+        3. No Origin check at all. Belt-and-braces for the two above.
+        """
+        host = (self.headers.get("Host") or "").split(":")[0].strip().lower()
+        if host and host not in ALLOWED_HOSTS:
+            return "Host not allowed."
+
+        if method == "POST":
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                return "Content-Type must be application/json."
+
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            try:
+                oh = urllib.parse.urlparse(origin).hostname or ""
+            except ValueError:
+                return "Bad Origin."
+            if oh.lower() not in ALLOWED_HOSTS:
+                return "Cross-origin request refused."
+        return None
+
+    def _dispatch(self, method: str) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        query = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
+
+        refusal = self._guard_request(method)
+        if refusal is not None:
+            self._send_json({"error": refusal}, 403)
+            return
+
+        if path.startswith("/api"):
+            handler = ROUTES.get((method, path))
+            if handler is None:
+                self._send_json({"error": "No such endpoint: %s %s" % (method, path)}, 404)
+                return
+            try:
+                body = self._read_body() if method == "POST" else {}
+            except ApiError as exc:
+                self._send_json({"error": exc.message}, exc.status)
+                return
+
+            # The body has to be read before the throttle decision because of
+            # this: a message that trips the crisis detector short-circuits to
+            # the helpline card in brain.ask() and never reaches a model, so it
+            # costs nothing to serve — and refusing it with a 429 because the
+            # user sent twenty messages first would withhold a suicide helpline
+            # from someone asking for one. Crisis text is never rate limited.
+            crisis = (
+                path == "/api/chat"
+                and isinstance(body.get("message"), str)
+                and safety.crisis_detected(body["message"])
+            )
+            if not crisis:
+                retry_after = rate_limit_retry_after(
+                    self.client_address[0] if self.client_address else "?", method, path)
+                if retry_after is not None:
+                    self._send_json(
+                        {"error": "Too many requests. Try again shortly."}, 429,
+                        {"Retry-After": str(retry_after)})
+                    return
+            # Resolve the session once, here, so every handler sees the same
+            # answer and no handler has to remember to look it up.
+            _CTX.token = self._cookie(SESSION_COOKIE)
+            _CTX.user = store.session_user(_CTX.token)
+            _CTX.set_cookie = None
+            _CTX.clear_cookie = False
+            try:
+                if path not in PUBLIC_PATHS and _CTX.user is None:
+                    raise ApiError("Sign in to continue.", 401)
+                validate_body(method, path, body)
+                self._send_json(handler(query, body), 200, self._auth_cookie_header())
+            except ApiError as exc:
+                self._send_json({"error": exc.message}, exc.status,
+                                self._auth_cookie_header())
+            except Exception:
+                log.exception("rid=%s unhandled error on %s %s",
+                              getattr(_CTX, "rid", "-"), method, path)
+                self._send_json({"error": "Something broke on the server."}, 500)
+            finally:
+                _CTX.user = None
+                _CTX.token = ""
+                _CTX.set_cookie = None
+                _CTX.clear_cookie = False
+            return
+
+        if method != "GET":
+            self._send_json({"error": "Method not allowed"}, 405)
+            return
+
+        if path == "/":
+            self._serve_static("index.html")
+        else:
+            self._serve_static(path)
+
+    def _timed(self, method: str) -> None:
+        """One access-log line per request. The path is logged without its query
+        string on purpose — `/api/log?profile_id=usr_ab12` would put a patient
+        identifier in a file with weaker protections than the database it came
+        from. Method + path + status is enough to debug a route; it is not
+        enough to reconstruct anyone's medical history."""
+        _CTX.rid = secrets.token_hex(4)
+        _CTX.status = 0
+        started = time.perf_counter()
+        try:
+            self._dispatch(method)
+        finally:
+            ms = (time.perf_counter() - started) * 1000
+            path = urllib.parse.urlparse(self.path).path
+            who = (" ip=%s" % self.client_address[0]) if (
+                LOG_CLIENT_IP and self.client_address) else ""
+            log.info("rid=%s %s %s -> %s %.1fms%s",
+                     getattr(_CTX, "rid", "-"), method, path,
+                     getattr(_CTX, "status", 0) or "-", ms, who)
+            _CTX.rid = None
+            _CTX.status = 0
+
+    def do_GET(self) -> None:      # noqa: N802
+        self._timed("GET")
+
+    def do_POST(self) -> None:     # noqa: N802
+        self._timed("POST")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Health server")
+    parser.add_argument("--host", default=os.getenv("HEALTH_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("HEALTH_PORT", "8770")))
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--no-backup", action="store_true",
+                        help="skip the startup snapshot of the database")
+    args = parser.parse_args()
+
+    _setup_logging()
+
+    # A deliberate non-loopback bind has to be answerable under that name, or
+    # the rebinding guard would reject the operator's own requests. 0.0.0.0 is
+    # a bind address, never a Host header, so it adds nothing.
+    if args.host not in ("127.0.0.1", "0.0.0.0", "localhost", "::1"):
+        ALLOWED_HOSTS.add(args.host.strip().lower())
+
+    # Snapshot before serving. This is the whole recovery story for a
+    # single-file database: the failure modes that matter here are a bad
+    # migration and an accidental delete, and both are recoverable from
+    # yesterday's copy. Never fatal — a machine that cannot write a backup
+    # should still be able to show someone an emergency number.
+    backup_note = ""
+    if not args.no_backup:
+        made = store.backup_db()
+        if made:
+            store.prune_backups()
+            backup_note = "%s (keeping %d)" % (made.name, store.BACKUP_KEEP)
+            log.info("startup backup %s", made.name)
+        else:
+            backup_note = "failed — check permissions on %s" % store.BACKUP_DIR
+            log.warning("startup backup failed")
+
+    status = brain.status()
+    url = "http://%s:%d/" % ("localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host,
+                             args.port)
+
+    print("")
+    print("  Health")
+    print("  " + "-" * 46)
+    print("  Model     : %s (%s)" % (status["model"], status["provider"]))
+    if status["vision"]:
+        vision_note = "enabled"
+    elif status["provider"] == "offline":
+        vision_note = "unavailable (no model configured)"
+    else:
+        vision_note = "unavailable on %s" % status["model"]
+    print("  Vision    : %s" % vision_note)
+    print("  Languages : 17 for answers, 3 with translated menus")
+    print("  Directory : %s data" % care.data_source())
+    print("  Backup    : %s" % (backup_note or "skipped"))
+    print("  Logs      : %s" % LOG_FILE)
+    print("  Serving   : %s" % url)
+    if status["provider"] == "offline":
+        print("")
+        print("  No model configured. Structured guidance still works.")
+        print("  For full conversation: export ANTHROPIC_API_KEY=... (pip install anthropic)")
+        print("  or run Ollama locally at %s" % status["local_endpoint"])
+    if args.host == "0.0.0.0":
+        print("")
+        print("  WARNING: bound to all interfaces with no authentication.")
+    print("")
+    sys.stdout.flush()
+
+    if not args.no_browser and args.host in ("127.0.0.1", "localhost"):
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception:
+            pass
+
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.daemon_threads = True
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        log.info("shutdown")
+        print("\n  Stopped.\n")
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

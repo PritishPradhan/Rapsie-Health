@@ -1,0 +1,163 @@
+<!doctype html><html data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="styles.css"></head>
+<body class="simple-mode">
+<header class="topbar"><div style="height:44px">topbar</div></header>
+<nav class="tabs" id="tabs"><button class="tab active">Body</button><button class="tab">Ask</button></nav>
+<main id="main">
+<section class="panel active" data-panel="body">
+  <div class="split">
+    <div class="figure-col card">
+      <div class="fig-controls">
+        <div class="seg" role="group" id="sexToggle" aria-label="Body model">
+          <button class="seg-btn active" data-sex="male" data-i18n="model_boy">Boy</button>
+          <button class="seg-btn" data-sex="female" data-i18n="model_girl">Girl</button>
+        </div>
+        <div class="seg" role="group" aria-label="View">
+          <button class="seg-btn active" data-side="front" data-i18n="front">Front</button>
+          <button class="seg-btn" data-side="back" data-i18n="back">Back</button>
+        </div>
+      </div>
+
+      <div class="figure-wrap">
+        <!-- 3D model. Replaced by the SVGs below if WebGL is unavailable. -->
+        <canvas id="human3d" class="figure3d hidden" aria-label="Interactive 3D body model"></canvas>
+        <button id="spinBtn" class="spin-btn hidden" type="button" title="Auto-rotate">⟳</button>
+
+        <!-- FRONT -->
+        <svg id="figFront" class="figure" viewBox="0 0 240 440" role="group" aria-label="Front of body">
+          <g class="rg" data-region="head" tabindex="0" role="button" aria-label="Head">
+            <ellipse cx="120" cy="40" rx="26" ry="30"/></g>
+          <g class="rg" data-region="neck" tabindex="0" role="button" aria-label="Neck and throat">
+            <rect x="108" y="66" width="24" height="20" rx="7"/></g>
+          <g class="rg" data-region="shoulder" tabindex="0" role="button" aria-label="Shoulders">
+            <rect x="54" y="84" width="38" height="26" rx="13"/>
+            <rect x="148" y="84" width="38" height="26" rx="13"/></g>
+          <g class="rg" data-region="chest" tabindex="0" role="button" aria-label="Chest">
+            <rect x="88" y="84" width="64" height="52" rx="10"/></g>
+          <g class="rg" data-region="upper_abdomen" tabindex="0" role="button" aria-label="Upper abdomen">
+            <rect x="92" y="138" width="56" height="38" rx="7"/></g>
+          <g class="rg" data-region="lower_abdomen" tabindex="0" role="button" aria-label="Lower abdomen">
+            <rect x="94" y="178" width="52" height="38" rx="7"/></g>
+          <g class="rg" data-region="pelvis" tabindex="0" role="button" aria-label="Pelvis and groin">
+            <rect x="96" y="218" width="48" height="28" rx="9"/></g>
+          <g class="rg" data-region="arm" tabindex="0" role="button" aria-label="Arms and elbows">
+            <rect x="56" y="108" width="26" height="112" rx="13"/>
+            <rect x="158" y="108" width="26" height="112" rx="13"/></g>
+          <g class="rg" data-region="hand" tabindex="0" role="button" aria-label="Wrists and hands">
+            <ellipse cx="69" cy="236" rx="13" ry="17"/>
+            <ellipse cx="171" cy="236" rx="13" ry="17"/></g>
+          <g class="rg" data-region="hip" tabindex="0" role="button" aria-label="Hips">
+            <rect x="88" y="248" width="30" height="22" rx="9"/>
+            <rect x="122" y="248" width="30" height="22" rx="9"/></g>
+          <g class="rg" data-region="leg" tabindex="0" role="button" aria-label="Legs and calves">
+            <rect x="93" y="270" width="25" height="60" rx="11"/>
+            <rect x="122" y="270" width="25" height="60" rx="11"/>
+            <rect x="96" y="352" width="20" height="58" rx="9"/>
+            <rect x="124" y="352" width="20" height="58" rx="9"/></g>
+          <g class="rg" data-region="knee" tabindex="0" role="button" aria-label="Knees">
+            <rect x="94" y="330" width="23" height="21" rx="8"/>
+            <rect x="123" y="330" width="23" height="21" rx="8"/></g>
+          <g class="rg" data-region="foot" tabindex="0" role="button" aria-label="Ankles and feet">
+            <rect x="90" y="410" width="28" height="17" rx="7"/>
+            <rect x="122" y="410" width="28" height="17" rx="7"/></g>
+        </svg>
+
+        <!-- BACK -->
+        <svg id="figBack" class="figure hidden" viewBox="0 0 240 440" role="group" aria-label="Back of body">
+          <g class="rg" data-region="back_head" tabindex="0" role="button" aria-label="Back of head">
+            <ellipse cx="120" cy="40" rx="26" ry="30"/></g>
+          <g class="rg" data-region="neck" tabindex="0" role="button" aria-label="Neck">
+            <rect x="108" y="66" width="24" height="20" rx="7"/></g>
+          <g class="rg" data-region="shoulder" tabindex="0" role="button" aria-label="Shoulders">
+            <rect x="54" y="84" width="38" height="26" rx="13"/>
+            <rect x="148" y="84" width="38" height="26" rx="13"/></g>
+          <g class="rg" data-region="upper_back" tabindex="0" role="button" aria-label="Upper back">
+            <rect x="86" y="84" width="68" height="52" rx="10"/></g>
+          <g class="rg" data-region="mid_back" tabindex="0" role="button" aria-label="Mid back">
+            <rect x="92" y="138" width="56" height="42" rx="7"/></g>
+          <g class="rg" data-region="lower_back" tabindex="0" role="button" aria-label="Lower back">
+            <rect x="94" y="182" width="52" height="42" rx="7"/></g>
+          <g class="rg" data-region="glutes" tabindex="0" role="button" aria-label="Hips and glutes">
+            <rect x="88" y="226" width="64" height="38" rx="16"/></g>
+          <g class="rg" data-region="arm" tabindex="0" role="button" aria-label="Arms">
+            <rect x="56" y="108" width="26" height="112" rx="13"/>
+            <rect x="158" y="108" width="26" height="112" rx="13"/></g>
+          <g class="rg" data-region="hand" tabindex="0" role="button" aria-label="Hands">
+            <ellipse cx="69" cy="236" rx="13" ry="17"/>
+            <ellipse cx="171" cy="236" rx="13" ry="17"/></g>
+          <g class="rg" data-region="hamstring" tabindex="0" role="button" aria-label="Back of thighs">
+            <rect x="93" y="266" width="25" height="62" rx="11"/>
+            <rect x="122" y="266" width="25" height="62" rx="11"/></g>
+          <g class="rg" data-region="knee" tabindex="0" role="button" aria-label="Backs of knees">
+            <rect x="94" y="328" width="23" height="20" rx="8"/>
+            <rect x="123" y="328" width="23" height="20" rx="8"/></g>
+          <g class="rg" data-region="calf" tabindex="0" role="button" aria-label="Calves and heels">
+            <rect x="96" y="348" width="20" height="62" rx="9"/>
+            <rect x="124" y="348" width="20" height="62" rx="9"/></g>
+          <g class="rg" data-region="foot" tabindex="0" role="button" aria-label="Feet">
+            <rect x="90" y="410" width="28" height="17" rx="7"/>
+            <rect x="122" y="410" width="28" height="17" rx="7"/></g>
+        </svg>
+
+        <div class="fig-hint" id="figHint" data-i18n="pick_region">Tap a body part</div>
+        <div id="healthQuoteStrip" class="health-quote-strip" aria-live="polite"></div>
+      </div>
+
+      <div class="chips" id="systemicChips">
+        <button class="chip" data-region="skin">🩹 Skin</button>
+        <button class="chip" data-region="mind">🧠 Mind &amp; mood</button>
+        <button class="chip" data-region="general">🌡️ Fever / whole body</button>
+        <button class="chip" data-region="lungs">🫁 Breathing</button>
+      </div>
+    </div>
+
+    <div class="detail-col">
+      <div class="card empty-state" id="regionEmpty">
+        <div class="empty-ico">🧭</div>
+        <h2 data-i18n="pick_region">Tap a body part</h2>
+        <p data-i18n="pick_region_hint">Choose where it hurts and I will explain what to watch for.</p>
+      </div>
+      <div id="regionCard" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- Simple mode only (hidden by CSS otherwise): one large mic that hands the
+       user to the Ask tab and starts the same recogniser as #micBtn. There is
+       no second speech stack behind this button. -->
+  <button id="bodySimpleMic" class="simple-body-mic" type="button"
+          title="Tap to speak" aria-label="Tap to speak" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" focusable="false">
+      <rect x="9" y="2" width="6" height="12" rx="3"/>
+      <path d="M5 10v1a7 7 0 0 0 14 0v-1"/>
+      <line x1="12" y1="18" x2="12" y2="22"/>
+    </svg>
+  </button>
+</section>
+
+
+</main>
+<script>
+// fake a rendered region card, like renderRegionCard() produces
+document.getElementById('regionEmpty').classList.add('hidden');
+var c = document.getElementById('regionCard');
+c.classList.remove('hidden');
+c.innerHTML = '<div class="card"><div class="region-head"><h2>Chest</h2><span class="badge">Cardiology</span></div>'
+ + '<div class="section-title">Commonly reported here</div><ul class="list-plain"><li>a</li><li>b</li></ul>'
+ + '<div class="section-title danger">Get help immediately if</div><ul class="list-flag"><li>a</li><li>b</li></ul>'
+ + '<div class="section-title">Questions worth answering</div><ul class="list-q"><li>a</li></ul>'
+ + '<div class="row"><button class="btn primary" data-act="ask">Describe my symptom</button>'
+ + '<button class="btn" data-act="find">Find a cardiologist</button>'
+ + '<a class="btn" href="#">Google Maps</a><a class="btn" href="#">Apple Maps</a>'
+ + '<button class="btn ghost" data-act="log">Log this area</button></div></div>';
+// simulate 3D active: hide SVGs, show canvas + spin button
+document.getElementById('figFront').classList.add('hidden');
+document.getElementById('figBack').classList.add('hidden');
+var cv = document.getElementById('human3d');
+cv.classList.remove('hidden');
+cv.style.background = 'rgba(0,120,255,.12)';
+document.getElementById('spinBtn').classList.remove('hidden');
+</script>
+</body></html>

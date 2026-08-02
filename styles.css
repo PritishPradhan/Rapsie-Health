@@ -1,0 +1,1347 @@
+/* Health — calm clinical palette, light and dark. */
+
+:root {
+  --bg: #f4f7f8;
+  --surface: #ffffff;
+  --surface-2: #eef3f5;
+  --line: #d9e3e7;
+  --ink: #14262e;
+  --ink-2: #4d6470;
+  --ink-3: #7b929d;
+  --accent: #0e7c86;
+  --accent-ink: #ffffff;
+  --accent-soft: #d7eef0;
+  --critical: #b3261e;
+  --critical-soft: #fbe4e2;
+  --high: #b45309;
+  --high-soft: #fdefdc;
+  --medium: #7c5e10;
+  --medium-soft: #fbf3d9;
+  --low: #17663f;
+  --low-soft: #ddf1e6;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(20, 38, 46, .06), 0 8px 24px rgba(20, 38, 46, .06);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1618;
+    --surface: #142126;
+    --surface-2: #1b2c32;
+    --line: #263c44;
+    --ink: #e6f0f2;
+    --ink-2: #a8c0c8;
+    --ink-3: #75919c;
+    --accent: #35b3ba;
+    --accent-ink: #06232a;
+    --accent-soft: #14383c;
+    --critical: #ff8a80;
+    --critical-soft: #3a1c1a;
+    --high: #f0b357;
+    --high-soft: #382a15;
+    --medium: #e2cd7a;
+    --medium-soft: #34301a;
+    --low: #6ddba0;
+    --low-soft: #16332a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .28);
+  }
+}
+
+/* ---- Manual theme override -------------------------------------------------
+   A user's explicit choice must beat the OS preference. `html[data-theme=...]`
+   scores (0,1,1) against the (0,1,0) of both `:root` above and the `:root`
+   inside the prefers-color-scheme block, so these win in either direction —
+   including forcing light on a dark-mode OS, which a plain `:root` override
+   could not do. Values are copied verbatim from the two blocks above; keep
+   them in sync if you retune the palette. */
+
+html[data-theme="light"] {
+  --bg: #f4f7f8;
+  --surface: #ffffff;
+  --surface-2: #eef3f5;
+  --line: #d9e3e7;
+  --ink: #14262e;
+  --ink-2: #4d6470;
+  --ink-3: #7b929d;
+  --accent: #0e7c86;
+  --accent-ink: #ffffff;
+  --accent-soft: #d7eef0;
+  --critical: #b3261e;
+  --critical-soft: #fbe4e2;
+  --high: #b45309;
+  --high-soft: #fdefdc;
+  --medium: #7c5e10;
+  --medium-soft: #fbf3d9;
+  --low: #17663f;
+  --low-soft: #ddf1e6;
+  --shadow: 0 1px 2px rgba(20, 38, 46, .06), 0 8px 24px rgba(20, 38, 46, .06);
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg: #0d1618;
+  --surface: #142126;
+  --surface-2: #1b2c32;
+  --line: #263c44;
+  --ink: #e6f0f2;
+  --ink-2: #a8c0c8;
+  --ink-3: #75919c;
+  --accent: #35b3ba;
+  --accent-ink: #06232a;
+  --accent-soft: #14383c;
+  --critical: #ff8a80;
+  --critical-soft: #3a1c1a;
+  --high: #f0b357;
+  --high-soft: #382a15;
+  --medium: #e2cd7a;
+  --medium-soft: #34301a;
+  --low: #6ddba0;
+  --low-soft: #16332a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .28);
+  color-scheme: dark;
+}
+
+/* The SOS button paints its own red rather than reading --critical, so it stays
+   legible in both themes on its own. This only guarantees the text contrast. */
+html[data-theme="light"] .sos,
+html[data-theme="dark"] .sos { color: #fff; }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+        "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body[dir="rtl"] { direction: rtl; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--ink-2); }
+.fineprint { color: var(--ink-3); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand strong { display: block; font-size: 15px; letter-spacing: .02em; }
+.brand small { display: block; color: var(--ink-3); font-size: 11.5px; }
+
+/* The row is ~512px of controls. Below that it used to push the page sideways
+   and carry SOS off the right edge, reachable only by scrolling horizontally —
+   the one control that must never need looking for. Simple mode already
+   wrapped; there is no reason the normal mode should not. */
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.lang-select, select, input[type="text"], textarea {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+}
+.lang-select { max-width: 140px; }
+/* The profile switch shares .lang-select's styling but carries an icon +
+   name, so it gets a wider budget — a truncated "Grandmother" is a guessing
+   game about whose record is open, and guesses are how logs get misfiled. */
+#profileSwitch { max-width: 200px; }
+select:focus-visible, input:focus-visible, textarea:focus-visible,
+button:focus-visible, .rg:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+.sos {
+  border: 0; background: var(--critical); color: #fff; font-weight: 700;
+  letter-spacing: .06em; border-radius: 10px; padding: 8px 13px; cursor: pointer;
+}
+.sos:hover { filter: brightness(1.08); }
+.sos:focus-visible {
+  outline: 3px solid var(--critical);
+  outline-offset: 2px;
+}
+
+/* Freshness indicator for cached emergency numbers */
+.sos-freshness {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  opacity: 0.7;
+  text-align: right;
+}
+
+/* ---------- tabs ---------- */
+.tabs {
+  display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  position: sticky; top: 55px; z-index: 30; scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  border: 0; background: transparent; color: var(--ink-2);
+  padding: 8px 13px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 14px;
+}
+.tab:hover { background: var(--surface-2); }
+.tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tab-ico { font-size: 15px; }
+
+/* ---------- layout ---------- */
+#main { max-width: 1120px; margin: 0 auto; padding: 16px; }
+.panel { display: none; }
+.panel.active { display: block; animation: fade .18s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  margin-bottom: 14px;
+}
+.card h2 { margin: 0 0 4px; font-size: 16px; }
+.card h3 { margin: 14px 0 6px; font-size: 14px; }
+
+.split { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 14px; align-items: start; }
+@media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.row.center { justify-content: center; }
+.row input[type="text"], .row input:not([type]) { flex: 1 1 200px; }
+
+.btn {
+  font: inherit; cursor: pointer; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink);
+  border-radius: 10px; padding: 9px 15px;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; }
+.btn.wide { width: 100%; margin-top: 12px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.chip {
+  font: inherit; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink-2); border-radius: 999px; padding: 6px 12px;
+}
+.chip:hover { border-color: var(--accent); color: var(--ink); }
+.chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+/* ---------- body figure ---------- */
+.seg {
+  display: inline-flex; background: var(--surface-2); border-radius: 10px;
+  padding: 3px; gap: 3px; margin-bottom: 6px;
+}
+.seg-btn {
+  font: inherit; font-size: 13px; border: 0; background: transparent;
+  color: var(--ink-2); padding: 6px 16px; border-radius: 8px; cursor: pointer;
+}
+.seg-btn.active { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+
+.figure-col { display: flex; flex-direction: column; align-items: center; }
+.fig-controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+
+/* 3D body model. Sized like the SVG it replaces so the layout does not jump
+   when we fall back. touch-action:none lets us own drag-to-rotate on mobile. */
+.figure3d {
+  width: 100%;
+  height: 58vh;
+  min-height: 320px;
+  max-height: 560px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 12px;
+  background: transparent;
+}
+.figure3d:active { cursor: grabbing; }
+
+.spin-btn {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.spin-btn:hover { border-color: var(--accent); color: var(--accent); }
+.spin-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.figure-wrap { position: relative; width: 100%; }
+/* The SVG keeps its aspect ratio, so a height clamp below the width-bound
+   height letterboxes the figure — it was drawing 276px wide inside a 332px
+   column. 72vh lets the phone case go width-bound, which is ~20% more figure
+   and ~20% more of every tap target, for free. */
+.figure { width: 100%; max-height: 72vh; display: block; }
+
+.rg { cursor: pointer; }
+/* --line against --surface is about 1.3:1: on a projector the resting figure
+   was a ghost and only the selected part was visible, so the map read as one
+   floating blob with no body around it. --ink-3 clears 3:1 in both themes and
+   is already in the palette. The fill stays quiet; the stroke carries the
+   silhouette. */
+.rg > * {
+  fill: var(--surface-2);
+  stroke: var(--ink-3);
+  stroke-width: 1.6;
+  transition: fill .14s ease, stroke .14s ease;
+}
+.rg:hover > * { fill: var(--accent-soft); stroke: var(--accent); }
+.rg.selected > * { fill: var(--accent); stroke: var(--accent); }
+/* :not(.selected) so the day someone wires up `flagged`, a flagged part still
+   shows that it is the one selected. Nothing sets this class today. */
+.rg.flagged:not(.selected) > * { fill: var(--critical-soft); stroke: var(--critical); }
+
+/* The shared focus-visible rule uses `outline`, which WebKit does not paint on
+   SVG. Stroke is SVG-native and renders everywhere, so keyboard focus stays
+   visible on an iPad or a Mac. Placed after .selected so the width wins. */
+.rg:focus-visible > * { stroke: var(--accent); stroke-width: 3.5; }
+
+.fig-hint {
+  text-align: center; color: var(--ink-3); font-size: 12.5px; margin-top: 2px;
+}
+
+/* ---------- region detail ---------- */
+.region-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+}
+.badge {
+  display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+  padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  background: var(--accent-soft); color: var(--accent);
+}
+.list-flag, .list-plain, .list-q { margin: 6px 0 0; padding-left: 20px; }
+.list-flag li { margin: 5px 0; }
+.list-flag { color: var(--critical); }
+.section-title {
+  margin: 16px 0 2px; font-size: 12px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--ink-3);
+}
+.section-title.danger { color: var(--critical); }
+
+.urgency {
+  display: flex; gap: 10px; align-items: flex-start;
+  border-radius: 12px; padding: 12px 14px; margin: 12px 0;
+  border: 1px solid transparent;
+}
+.urgency strong { display: block; margin-bottom: 2px; }
+.urgency.critical { background: var(--critical-soft); border-color: var(--critical); color: var(--critical); }
+.urgency.high     { background: var(--high-soft);     border-color: var(--high);     color: var(--high); }
+.urgency.medium   { background: var(--medium-soft);   border-color: var(--medium);   color: var(--medium); }
+.urgency.low      { background: var(--low-soft);      border-color: var(--low);      color: var(--low); }
+.urgency small { display: block; opacity: .9; font-size: 12.5px; margin-top: 4px; }
+
+.empty-state { text-align: center; padding: 44px 20px; }
+.empty-ico { font-size: 34px; }
+.empty-state h2 { margin: 8px 0 4px; }
+
+/* ---------- chat ---------- */
+.chat-wrap { display: flex; flex-direction: column; min-height: 64vh; }
+.mode-chips { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-top: 0; }
+.thread { flex: 1; overflow-y: auto; padding: 14px 2px; display: flex; flex-direction: column; gap: 12px; }
+
+.msg { max-width: 88%; border-radius: 14px; padding: 11px 14px; line-height: 1.6; }
+.msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+.msg.bot  { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: 4px; }
+.msg p:first-child { margin-top: 0; }
+.msg p:last-child { margin-bottom: 0; }
+.msg ul { margin: 6px 0; padding-left: 20px; }
+.msg img { max-width: 180px; border-radius: 10px; display: block; margin-bottom: 8px; }
+.msg-meta { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+
+.typing { display: inline-flex; gap: 4px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: bounce 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; }
+.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+.composer { border-top: 1px solid var(--line); padding-top: 12px; }
+.composer-row { display: flex; gap: 8px; align-items: flex-end; }
+.composer textarea {
+  flex: 1; resize: none; max-height: 140px; border-radius: 12px; padding: 10px 12px;
+}
+.icon-btn {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px;
+  cursor: pointer; font-size: 17px;
+}
+.icon-btn:hover { border-color: var(--accent); }
+.icon-btn.recording { background: var(--critical); border-color: var(--critical); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .6; } }
+.send {
+  flex: none; border: 0; background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-weight: 600; border-radius: 10px; padding: 0 18px; height: 40px; cursor: pointer;
+}
+.attach-preview { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.attach-preview img { height: 52px; border-radius: 8px; }
+
+/* ---------- calm ---------- */
+.proto-card { cursor: pointer; }
+.proto-card:hover { border-color: var(--accent); }
+.proto-time { font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 700; }
+
+.player-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.breath-stage { display: grid; place-items: center; gap: 14px; padding: 26px 0 10px; }
+.breath-orb {
+  width: 130px; height: 130px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--accent-soft), var(--accent));
+  display: grid; place-items: center; color: var(--accent-ink);
+  font-size: 30px; font-weight: 700; font-family: var(--mono);
+  transition: transform 1s ease-in-out;
+}
+.breath-orb.inhale { transform: scale(1.28); }
+.breath-orb.exhale { transform: scale(0.78); }
+.breath-cue { font-size: 16px; text-align: center; min-height: 44px; max-width: 380px; }
+
+.progress { height: 5px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin: 8px 0; }
+.progress-bar { height: 100%; width: 0; background: var(--accent); transition: width .35s linear; }
+
+/* ---------- move ---------- */
+/* Ready-made plans: tappable cards, not a list — the whole point is that the
+   user answers nothing. Grid so they wrap on narrow screens. */
+ .quick-grid {
+   display: grid;
+   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+   gap: 10px;
+   margin-top: 12px;
+ }
+ .quick-plan {
+   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+   font: inherit; text-align: left; cursor: pointer;
+   border: 1px solid var(--line); background: var(--surface-2);
+   color: var(--ink); border-radius: 12px; padding: 12px 14px;
+   transition: border-color .15s ease, transform .15s ease;
+ }
+ .quick-plan:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+ .quick-plan:active { transform: translateY(0); }
+ .quick-plan:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ .quick-plan .qp-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+ .quick-plan .qp-tag {
+   font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+   color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 6px;
+ }
+ .quick-plan .qp-dur { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+ .quick-plan strong { font-size: 14px; }
+ .quick-plan small { color: var(--ink-2); font-size: 12px; line-height: 1.4; }
+
+ /* Phase flow strip in the opened plan: Warm up → Main → Cool down at a glance. */
+ .qp-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+ .qp-flow-item {
+   border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+   background: var(--surface-2); color: var(--ink); font-weight: 600;
+ }
+ .qp-flow-arrow { color: var(--ink-3); font-weight: 700; }
+ .qp-tip { margin-top: 2px; }
+
+
+ /* Inline step lists used by the demo routines: a colored bullet per phase
+    so warm-up / main / cool-down read at a glance without three more hues
+    in the palette. */
+.qp-steps { list-style: none; margin: 4px 0 14px; padding: 0; }
+.qp-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; line-height: 1.45; }
+.qp-bullet { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; margin-top: 8px; background: var(--ink-2); }
+.qp-warm .qp-bullet { background: var(--accent); }
+.qp-main  .qp-bullet { background: var(--ink); }
+.qp-cool  .qp-bullet { background: var(--ink-2); }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+.form-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-2); }
+.form-grid output { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+.limits { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; }
+.limits legend { font-size: 13px; color: var(--ink-2); padding: 0 4px; }
+input[type="range"] { accent-color: var(--accent); }
+
+.session { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--surface); }
+.session-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.session-head h3 { margin: 0; }
+.ex { padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.ex:last-child { border-bottom: 0; }
+.ex-name { font-weight: 600; }
+.ex-dose { font-family: var(--mono); font-size: 12px; color: var(--accent); margin-left: 6px; }
+.ex-cue { color: var(--ink-2); font-size: 13px; }
+
+/* ---------- care ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.notice {
+  background: var(--medium-soft); color: var(--medium); border: 1px solid var(--medium);
+  border-radius: 10px; padding: 9px 12px; font-size: 13px;
+}
+.prov-name { font-weight: 700; }
+.prov-meta { color: var(--ink-2); font-size: 13px; margin: 3px 0 8px; }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot {
+  font: inherit; font-size: 12px; font-family: var(--mono); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+  border-radius: 8px; padding: 5px 9px;
+}
+.slot:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+.appt {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px;
+}
+.appt.cancelled { opacity: .5; }
+
+/* ---------- log ---------- */
+.entry {
+  display: flex; gap: 10px; align-items: flex-start;
+  border-bottom: 1px solid var(--line); padding: 10px 0;
+}
+.entry:last-child { border-bottom: 0; }
+.entry-kind { font-size: 18px; flex: none; width: 26px; text-align: center; }
+.entry-when { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+.entry-del { border: 0; background: transparent; color: var(--ink-3); cursor: pointer; font-size: 15px; }
+.entry-del:hover { color: var(--critical); }
+
+/* ---------- modals ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  background: rgba(6, 18, 22, .55); padding: 18px; backdrop-filter: blur(3px);
+}
+.modal-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: 20px; max-width: 460px; width: 100%; max-height: 88vh; overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+}
+.modal-card h2 { margin: 0 0 10px; }
+.inline { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-2); margin-bottom: 12px; }
+.callout {
+  background: var(--accent-soft); color: var(--accent); border-radius: 10px;
+  padding: 10px 12px; font-size: 13px; margin: 12px 0;
+}
+.tel {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--line); padding: 9px 0;
+}
+.tel:last-of-type { border-bottom: 0; }
+.tel a { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--critical); text-decoration: none; }
+.tel small { display: block; color: var(--ink-3); font-size: 11.5px; }
+
+.crisis-card {
+  border: 2px solid var(--critical); background: var(--critical-soft); color: var(--critical);
+  border-radius: 12px; padding: 14px; margin-top: 12px;
+}
+.crisis-card h3 { margin: 0 0 6px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px;
+  font-size: 13.5px; z-index: 200; box-shadow: var(--shadow);
+}
+
+@media (max-width: 560px) {
+  .brand small { display: none; }
+  .lang-select { max-width: 96px; }
+  #profileSwitch { max-width: 132px; }
+  #main { padding: 12px; }
+  .msg { max-width: 94%; }
+}
+/* Round icon buttons only — NOT .lang-select */
+.theme-toggle,
+.simple-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  background-color: var(--surface, var(--bg));
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.theme-toggle:hover,
+.simple-toggle:hover {
+  background-color: var(--accent);
+  color: var(--bg);
+  transform: scale(1.05);
+}
+
+.theme-toggle:active,
+.simple-toggle:active {
+  transform: scale(0.95);
+}
+
+.simple-toggle.is-active {
+  background-color: var(--accent);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+/* Simple (no-literacy) mode */
+body.simple-mode {
+  font-size: 1.15rem;
+}
+
+body.simple-mode button,
+body.simple-mode .btn,
+body.simple-mode .tab,
+body.simple-mode input,
+body.simple-mode select {
+  min-height: 48px;
+}
+
+body.simple-mode .fineprint {
+  display: none !important;
+}
+
+/* ---- Splash / first-paint loading screen ---------------------------------
+   Painted from markup, removed by app.js. It reads the same custom properties
+   as everything else, so it inherits whatever html[data-theme] resolved to
+   before the first frame — no separate light/dark rules needed. */
+
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--ink);
+  opacity: 1;
+  transition: opacity .35s ease;
+}
+
+/* Fading is visual only; pointer-events goes immediately so the splash can
+   never swallow a tap during the fade, and [hidden] takes it out of the tree
+   entirely once the transition ends. */
+#splash.is-hiding { opacity: 0; pointer-events: none; }
+#splash[hidden] { display: none !important; }
+
+.splash-inner { display: grid; justify-items: center; gap: 10px; padding: 24px; }
+
+/* The brand logo replaces the old CSS pulse mark. .app-logo already gives it a
+   circular crop; only the splash size and spacing differ. */
+/* Scoped to #splash so it outranks the later .app-logo 36px rule; at equal
+   specificity that one wins on source order and the splash mark comes out
+   header-sized. */
+#splash .splash-logo {
+  width: 96px; height: 96px;
+  margin-bottom: 10px;
+}
+
+.splash-name {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+
+.splash-tagline {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  text-align: center;
+  max-width: 260px;
+}
+
+.splash-bar {
+  margin-top: 14px;
+  width: 132px; height: 3px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.splash-bar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  animation: splashSlide 1.25s ease-in-out infinite;
+}
+@keyframes splashSlide {
+  0%   { transform: translateX(-110%); }
+  100% { transform: translateX(360%); }
+}
+
+/* Motion-sensitive users still get the splash, just without the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .splash-bar span { animation: none; width: 100%; opacity: .6; }
+  #splash { transition: none; }
+}
+/* ========== Skeleton loading utilities ========== */
+.skel {
+  background-color: color-mix(in srgb, var(--surface), var(--ink) 8%);
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--surface), var(--ink) 8%) 0px,
+    color-mix(in srgb, var(--surface), var(--ink) 16%) 40px,
+    color-mix(in srgb, var(--surface), var(--ink) 8%) 80px
+  );
+  background-size: 600px 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 4px;
+}
+
+@keyframes shimmer {
+  0% { background-position: -600px 0; }
+  100% { background-position: 600px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+    background-image: none;
+  }
+}
+
+.skel-text {
+  height: 1rem;
+  margin-bottom: 0.5rem;
+  border-radius: 4px;
+}
+
+.skel-text:last-child {
+  margin-bottom: 0;
+}
+
+.skel-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.skel-card {
+  border-radius: 12px;
+  padding: 1.25rem;
+  min-height: 88px;
+  background-color: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--surface), var(--ink) 10%);
+}
+
+.skel-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+}
+
+.w-40 { width: 40%; }
+.w-60 { width: 60%; }
+.w-80 { width: 80%; }
+.w-100 { width: 100%; }
+
+.skel-protocol-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.skel-protocol-card .skel-text:first-child {
+  height: 1.15rem;
+  width: 55%;
+}
+
+.skel-plan-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 16px;
+  background-color: var(--surface);
+}
+
+.skel-provider-card {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 1rem;
+}
+/* ========== Empty states ========== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4rem 1.5rem;
+  width: 100%;
+}
+
+.empty-state-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background-color: var(--surface);
+  color: var(--accent);
+  margin-bottom: 1.5rem;
+}
+
+.empty-state-icon svg {
+  width: 40px;
+  height: 40px;
+}
+
+.empty-state-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 0.5rem;
+}
+
+.empty-state-desc {
+  font-size: 1rem;
+  line-height: 1.5;
+  max-width: 28rem;
+  margin: 0 auto;
+  color: color-mix(in srgb, var(--ink) 65%, transparent);
+}
+
+.empty-state-action {
+  margin-top: 1.5rem;
+}
+
+/* ---- chat: rethink control + calm error states --------------------------- */
+
+.msg-actions { margin-top: 8px; display: flex; gap: 6px; }
+
+.rethink-btn {
+  font: inherit; font-size: 12px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  border-radius: 999px; padding: 3px 10px; line-height: 1.5;
+}
+.rethink-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.rethink-btn:disabled { opacity: .5; cursor: progress; }
+
+/* An error is information, not an alarm — red heading, normal body text. */
+.msg-error strong { display: block; color: var(--critical); margin-bottom: 4px; }
+.msg-error p { margin: 0; color: var(--ink-2); }
+.msg-meta-error { color: var(--critical); }
+
+.composer textarea:disabled,
+.send:disabled,
+.icon-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ---- destructive: delete profile ----------------------------------------
+   Solid fill, deliberately distinct from .btn-cancel's red *outline* — an
+   abort and a permanent delete must never look like the same control.
+
+   The fill uses `color: var(--bg)` rather than a hardcoded white: --critical
+   is a dark red in the light theme but a light salmon in dark, so white text
+   would be unreadable in one of them. Pairing it with --bg inverts correctly
+   in both. */
+
+.btn-danger {
+  font: inherit; font-weight: 600; cursor: pointer;
+  background: var(--critical);
+  color: var(--bg);
+  border: 1px solid var(--critical);
+  border-radius: 10px; padding: 9px 15px;
+}
+.btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+.btn-danger:disabled { opacity: .55; cursor: not-allowed; }
+.btn-danger:focus-visible { outline: 2px solid var(--critical); outline-offset: 2px; }
+
+/* Separated from the Save/Cancel row so a destructive action is never the
+   button next to the one people click without reading. */
+.danger-zone {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.callout-danger {
+  background: var(--critical-soft);
+  color: var(--critical);
+}
+
+/* ---- trusted contacts ---------------------------------------------------
+   Local, opt-in, tap-to-call only. Nothing here initiates a call; every
+   number is an anchor the user has to press. */
+
+.contacts-zone {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.contacts-zone h3 { margin: 0 0 8px; font-size: 14px; }
+
+.contact-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 0; border-bottom: 1px dashed var(--line);
+}
+.contact-row:last-child { border-bottom: 0; }
+.contact-name { font-weight: 600; }
+.contact-phone { color: var(--ink-2); font-family: var(--mono); font-size: 13px; flex: 1; }
+.contact-del {
+  border: 0; background: transparent; color: var(--ink-3);
+  cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 6px;
+}
+.contact-del:hover { color: var(--critical); }
+
+/* SOS modal: personal contacts sit BELOW the national numbers, never instead
+   of them — a family member does not replace 112. */
+.sos-contacts-head {
+  margin: 14px 0 6px;
+  font-size: 12px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--ink-3);
+}
+.sos-contact {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; margin-bottom: 8px;
+  border: 1px solid var(--accent); border-radius: 12px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 17px; font-weight: 600; text-decoration: none;
+}
+.sos-contact:hover { filter: brightness(1.05); }
+.sos-contact small {
+  font-family: var(--mono); font-size: 12.5px; font-weight: 400; opacity: .85;
+}
+
+/* Call link and remove control side by side. The link keeps all the remaining
+   width so the tap target for "call" stays large — removing is the rarer, and
+   the more regrettable, of the two actions. */
+.sos-contact-row { display: flex; align-items: stretch; gap: 8px; }
+/* The ✕ costs the link ~52px. On a narrow phone let the number drop to its own
+   line rather than let it and the name shred each other into three lines each. */
+.sos-contact-row .sos-contact { flex: 1; min-width: 0; flex-wrap: wrap; }
+.sos-contact-del {
+  flex: 0 0 auto;
+  min-width: 44px;                 /* stays a comfortable target on a phone */
+  margin-bottom: 8px;              /* matches .sos-contact so the row aligns */
+  border: 1px solid var(--line); border-radius: 12px;
+  background: transparent; color: var(--ink-3);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.sos-contact-del:hover { border-color: var(--critical); color: var(--critical); }
+
+.sos-disclaimer {
+  margin: 12px 0 4px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+/* ---- simple mode toggle --------------------------------------------------
+   .simple-toggle inherits the 40px circle it shares with .theme-toggle, but
+   this control carries a word rather than a glyph. Widen it to a pill and keep
+   the 40px height so it still lines up with the rest of the top bar. Scoped to
+   this one selector — nothing else in the bar changes. */
+.simple-toggle {
+  width: auto;
+  min-width: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The active state must be unmistakable: someone using this mode may not read
+   the label, so it is carried by fill and not by text alone. */
+.simple-toggle.is-active {
+  background-color: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+
+/* In simple mode the top bar gains taller controls; let it wrap rather than
+   squeezing the SOS button off the edge on a narrow phone. */
+body.simple-mode .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---- offline banner -----------------------------------------------------
+   Amber, not red. Being offline is a limitation, not an emergency, and the
+   only red in this app should mean "get help now" — diluting that colour with
+   a connectivity warning is how people learn to ignore it.
+
+   In normal flow, never fixed/absolute: a status message must not sit on top
+   of the SOS button. */
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  background: var(--high-soft);
+  color: var(--high);
+  border-bottom: 1px solid var(--high);
+  font-size: 13.5px;
+}
+.offline-banner .offline-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--high); flex: none;
+  animation: offlinePulse 2s ease-in-out infinite;
+}
+@keyframes offlinePulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .offline-banner .offline-dot { animation: none; }
+}
+
+.offline-retry {
+  margin-left: auto;
+  font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer;
+  background: transparent;
+  color: var(--high);
+  border: 1px solid var(--high);
+  border-radius: 999px;
+  padding: 3px 12px;
+  white-space: nowrap;
+}
+.offline-retry:hover { background: color-mix(in srgb, var(--high) 15%, transparent); }
+.offline-retry:disabled { opacity: .55; cursor: progress; }
+
+/* Inline "this bit needs the network" notices inside a panel. */
+.offline-note {
+  background: var(--high-soft);
+  color: var(--high);
+  border: 1px solid var(--high);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+}
+
+/* ---- SOS inline "add trusted contact" -----------------------------------
+   Kept deliberately compact: this sits under the national numbers, and nothing
+   here may push 112 off the first screenful. */
+
+.sos-contacts-empty { margin: 4px 0 10px; font-size: 13.5px; }
+
+.sos-add-btn {
+  width: 100%;
+  font-size: 13.5px;
+  padding: 8px 12px;
+}
+
+.sos-add-form { display: grid; gap: 8px; margin-top: 8px; }
+.sos-add-form input { width: 100%; }
+.sos-add-actions { display: flex; gap: 8px; }
+.sos-add-actions .btn { flex: 1; }
+
+/* ---- login gate ---------------------------------------------------------
+   Full-screen and above the splash. Uses the same custom properties as the
+   rest of the app, so it lands in the right theme on the first painted frame. */
+
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-y: auto;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  display: grid;
+  justify-items: stretch;
+  gap: 10px;
+  text-align: center;
+}
+
+.login-card h1 { margin: 0; font-size: 26px; letter-spacing: .01em; }
+.login-sub { margin: 0 0 14px; color: var(--ink-2); font-size: 13.5px; }
+
+.login-btn {
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+}
+.login-btn:hover { border-color: var(--accent); }
+.login-btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.login-btn-primary:hover { filter: brightness(1.08); }
+
+.login-form { display: grid; gap: 8px; margin-top: 4px; text-align: left; }
+.login-form input { width: 100%; padding: 11px 12px; }
+
+.login-guest {
+  font: inherit; font-size: 13.5px; cursor: pointer;
+  margin-top: 6px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px;
+}
+.login-guest:hover { color: var(--accent); }
+
+.login-privacy {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.signout-btn {
+  font: inherit; font-size: 12.5px; cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.signout-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+@media (max-width: 420px) {
+  .login-card { max-width: 100%; }
+}
+
+/* ---- SOS on the login screen --------------------------------------------
+   The login gate sits at z-index 10000. .modal is 100, so without this the
+   emergency modal would open *behind* the sign-in screen — visible only as a
+   dimmed backdrop, with the numbers unreachable. The SOS modal is raised above
+   everything, which is where an emergency modal belongs regardless. */
+
+.login-sos {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 1;
+}
+
+#sosModal { z-index: 10001; }
+
+@media (max-width: 420px) {
+  .login-sos { top: 10px; right: 10px; }
+}
+
+/* ---- voice bar ----------------------------------------------------------
+   Sits above the composer so the listening state is visible on the chat tab.
+   (It previously wrote to #figHint, which lives on the body-map tab — the one
+   place a chatting user is guaranteed not to be looking.) */
+
+.voice-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.voice-chip {
+  font: inherit; font-size: 12.5px; cursor: pointer;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 4px 11px;
+  white-space: nowrap;
+}
+.voice-chip:hover { border-color: var(--accent); color: var(--accent); }
+.voice-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.voice-stop { border-color: var(--high); color: var(--high); }
+.voice-stop:hover { border-color: var(--high); background: var(--high-soft); color: var(--high); }
+
+.mic-status {
+  font-size: 12.5px;
+  color: var(--accent);
+  min-height: 1em;
+}
+.mic-status.is-error { color: var(--high); }
+
+/* Listening state on the mic itself — the button is the thing being pressed,
+   so it carries the state too, not just the text beside it. */
+.icon-btn.recording {
+  background: var(--critical);
+  border-color: var(--critical);
+  animation: micPulse 1.2s ease-in-out infinite;
+}
+@keyframes micPulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn.recording { animation: none; }
+}
+
+/* Simple mode: voice is the primary input for this audience, so give the
+   controls real tap targets rather than chips. */
+body.simple-mode .voice-chip { font-size: 15px; padding: 9px 16px; }
+body.simple-mode .mic-status { font-size: 15px; }
+
+/* Simple mode: the mic is the primary input for this audience, so it gets a
+   64px target — comfortably above the 44px minimum and findable without
+   reading the label beside it. */
+body.simple-mode #micBtn {
+  width: 64px;
+  height: 64px;
+  min-height: 64px;
+  font-size: 26px;
+  border-radius: 16px;
+}
+body.simple-mode .composer-row { align-items: center; }
+
+/* Simple mode listening state: an expanding ring, not just a colour change.
+   This audience may not read the "Listening…" label beside it, so the control
+   itself has to say it is live. */
+body.simple-mode #micBtn.recording { position: relative; }
+body.simple-mode #micBtn.recording::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 20px;
+  border: 3px solid var(--critical);
+  animation: micRing 1.4s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes micRing {
+  0%   { transform: scale(1);    opacity: .85; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.simple-mode #micBtn.recording::after { animation: none; opacity: .6; }
+}
+/* ========== Body quote + Simple body mic ========== */
+section[data-panel="body"] {
+  position: relative;
+}
+
+.health-quote-strip {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+  text-align: center;
+  font-style: italic;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+}
+
+.simple-body-mic {
+  display: none;
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  color: var(--bg);
+  border: none;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  z-index: 50;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Sizing lives here, not on .simple-body-mic alone: the generic
+   `body.simple-mode button { min-height: 48px }` above is more specific than a
+   single class, and squashed this into a 64x48 ellipse. */
+body.simple-mode .simple-body-mic {
+  display: flex;
+  width: 64px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0;
+}
+
+/* The mic is absolutely positioned at the bottom of the body panel, so it sat
+   on top of the last row of the region card — covering "Find a …" and "Log this
+   area" exactly when a region was open. Reserve the strip it floats in. */
+body.simple-mode [data-panel="body"] { padding-bottom: 7rem; }
+
+.simple-body-mic.listening {
+  background-color: var(--critical, #b3261e);
+  animation: body-mic-pulse 1.5s infinite;
+}
+
+@keyframes body-mic-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--critical, #b3261e) 60%, transparent); }
+  70% { box-shadow: 0 0 0 16px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* ========== Brand logo ========== */
+/* The text brand name stays the accessible name, so this carries alt="" and is
+   decorative. If the file ever 404s the box collapses and the wordmark alone
+   still reads correctly. */
+.app-logo {
+  height: 36px;
+  width: 36px;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* .login-card is a stretch-aligned grid, so a fixed-width child lands hard
+   left unless it is told to centre. */
+/* Larger than the 36px header mark: this is the first thing on screen and the
+   card is a stretch-aligned grid, so it needs the explicit centring too. */
+.login-card .app-logo {
+  justify-self: center;
+  width: 64px;
+  height: 64px;
+}
+
+/* ---- simple mode polish ---------------------------------------------------
+   The base simple-mode block above raises body font-size to 1.15rem, but
+   controls with their own explicit font-size ignore that — .tab, .chip,
+   .login-btn and friends stay pin-small for the very audience the mode exists
+   for. These rules push every fixed size up to match, and trim controls that
+   are pure chrome (the theme toggle) so the bar reads as: profile, language,
+   simple, sign out, SOS — nothing else. */
+
+/* Declutter: theme is cosmetic; the OS preference already follows the device.
+   Someone who needs Simple mode gets it back by turning the mode off. */
+body.simple-mode #themeToggle { display: none; }
+
+/* Explicit font sizes that would otherwise ignore the 1.15rem base. */
+body.simple-mode .tab { font-size: 15px; padding: 10px 15px; }
+body.simple-mode .tab-ico { font-size: 17px; }
+body.simple-mode .chip { font-size: 15px; padding: 9px 16px; }
+body.simple-mode .card h2 { font-size: 18px; }
+body.simple-mode .card h3 { font-size: 16px; }
+body.simple-mode .section-title { font-size: 13px; }
+body.simple-mode .proto-time { font-size: 13px; }
+body.simple-mode .ex-cue { font-size: 14px; }
+body.simple-mode .ex-dose { font-size: 13px; }
+body.simple-mode .health-quote-strip { font-size: 15px; }
+body.simple-mode .offline-banner { font-size: 15px; }
+body.simple-mode .toast { font-size: 16px; padding: 13px 22px; }
+body.simple-mode .quick-plan { padding: 14px 16px; }
+body.simple-mode .quick-plan strong { font-size: 16px; }
+body.simple-mode .quick-plan small { font-size: 13px; }
+
+/* Top bar: taller targets and room for a full name to read, not truncate. */
+body.simple-mode .sos { padding: 10px 18px; font-size: 16px; }
+body.simple-mode .signout-btn { font-size: 14px; padding: 9px 15px; }
+body.simple-mode .lang-select { max-width: 180px; font-size: 15px; }
+
+/* Login gate: the same sizes as the app, not the compact gate defaults. */
+body.simple-mode .login-btn { font-size: 16px; padding: 14px 18px; }
+body.simple-mode .login-guest { font-size: 15px; }
+body.simple-mode .login-sub { font-size: 15px; }
+body.simple-mode .login-card h1 { font-size: 30px; }
