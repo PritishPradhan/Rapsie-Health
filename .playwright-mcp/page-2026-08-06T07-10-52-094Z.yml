@@ -1,0 +1,123 @@
+- generic [ref=f22e1]:
+  - banner [ref=f22e13]:
+    - generic [ref=f22e15]:
+      - strong [ref=f22e16]: Health
+      - generic [ref=f22e17]: Health guidance in your language
+    - generic [ref=f22e18]:
+      - generic [ref=f22e19]: Active profile
+      - combobox "Active profile" [ref=f22e20]:
+        - option "🙋 Meera"
+        - option "🧓 Dadi" [selected]
+        - option "🧒 Kiran"
+        - option "＋ Add family member"
+      - generic [ref=f22e21]: Language
+      - combobox "Language" [ref=f22e22]:
+        - option "English" [selected]
+        - option "हिन्दी · Hindi"
+        - option "বাংলা · Bengali"
+        - option "தமிழ் · Tamil"
+        - option "తెలుగు · Telugu"
+        - option "मराठी · Marathi"
+        - option "ગુજરાતી · Gujarati"
+        - option "ಕನ್ನಡ · Kannada"
+        - option "മലയാളം · Malayalam"
+        - option "ਪੰਜਾਬੀ · Punjabi"
+        - option "ଓଡ଼ିଆ · Odia"
+        - option "অসমীয়া · Assamese"
+        - option "اردو · Urdu"
+        - option "नेपाली · Nepali"
+        - option "العربية · Arabic"
+        - option "Español · Spanish"
+        - option "Français · French"
+      - button "Toggle theme" [ref=f22e23] [cursor=pointer]: ☀
+      - button "Simple mode" [ref=f22e24] [cursor=pointer]: Simple
+      - button "Sign out" [ref=f22e73] [cursor=pointer]
+      - button "Emergency numbers" [ref=f22e26] [cursor=pointer]: SOS
+  - tablist [ref=f22e27]:
+    - tab "Body map" [ref=f22e28] [cursor=pointer]:
+      - generic [ref=f22e29]: 🧍
+    - tab "Ask" [ref=f22e31] [cursor=pointer]:
+      - generic [ref=f22e32]: 💬
+    - tab "Calm" [ref=f22e34] [cursor=pointer]:
+      - generic [ref=f22e35]: 🌊
+    - tab "Move" [ref=f22e37] [cursor=pointer]:
+      - generic [ref=f22e38]: 🏃
+    - tab "Care" [ref=f22e40] [cursor=pointer]:
+      - generic [ref=f22e41]: 🏥
+    - tab "Log" [ref=f22e43] [cursor=pointer]:
+      - generic [ref=f22e44]: 📓
+  - main [ref=f22e46]:
+    - generic [ref=f22e74]:
+      - generic [ref=f22e75]:
+        - heading "Hello, Dadi" [level=2] [ref=f22e76]
+        - generic [ref=f22e77]:
+          - generic [ref=f22e78]:
+            - generic [ref=f22e79]: Your name
+            - textbox "Your name" [ref=f22e80]:
+              - /placeholder: Name
+              - text: Dadi
+          - generic [ref=f22e81]:
+            - text: You are
+            - combobox "You are" [ref=f22e82]:
+              - option "Student" [selected]
+              - option "Working"
+              - option "Other"
+          - generic [ref=f22e83]:
+            - text: Relationship
+            - combobox "Relationship" [ref=f22e84]:
+              - option "Myself"
+              - option "Parent"
+              - option "Child"
+              - option "Elder" [selected]
+          - generic [ref=f22e85]:
+            - text: Age band
+            - combobox "Age band" [ref=f22e86]:
+              - option "Under 18"
+              - option "18–59" [selected]
+              - option "60+"
+          - generic [ref=f22e87]:
+            - text: City
+            - textbox "City" [ref=f22e88]
+        - generic [ref=f22e89]:
+          - button "Save" [ref=f22e90] [cursor=pointer]
+          - button "Cancel" [ref=f22e91] [cursor=pointer]
+        - paragraph [ref=f22e92]: Stored on this machine only, in a local SQLite file. Your account never leaves this device and nothing is synced to a server.
+        - generic [ref=f22e93]:
+          - heading "Trusted contacts (max 3)" [level=3] [ref=f22e94]
+          - paragraph [ref=f22e96]: No trusted contacts yet
+          - generic [ref=f22e97]:
+            - textbox "Contact name" [ref=f22e98]:
+              - /placeholder: Name
+            - textbox "Contact phone number" [ref=f22e99]:
+              - /placeholder: Phone number
+            - button "Add trusted contact" [ref=f22e100] [cursor=pointer]
+          - paragraph [ref=f22e101]: Saved in this browser only, for this profile. Health will not call automatically — you tap to dial.
+        - generic [ref=f22e102]:
+          - heading "Profile PIN" [level=3] [ref=f22e103]
+          - paragraph [ref=f22e104]: Dadi's log, plans and appointments ask for a PIN each session.
+          - generic [ref=f22e105]:
+            - button "Change PIN" [ref=f22e106] [cursor=pointer]
+            - button "Remove PIN" [ref=f22e107] [cursor=pointer]
+          - paragraph [ref=f22e108]: Hashed and stored on this device only. Emergency numbers and trusted contacts are never locked.
+        - button "Delete Profile" [ref=f22e110] [cursor=pointer]
+      - generic [ref=f22e111]:
+        - heading "Add a note" [level=2] [ref=f22e112]
+        - generic [ref=f22e113]:
+          - textbox "e.g. headache after 4h of screens, mild" [ref=f22e114]
+          - combobox [ref=f22e115]:
+            - option "Symptom" [selected]
+            - option "Mood"
+            - option "Routine"
+            - option "Note"
+          - button "Add" [ref=f22e116] [cursor=pointer]
+      - generic [ref=f22e117]:
+        - heading "History" [level=2] [ref=f22e118]
+        - paragraph [ref=f22e120]: Nothing here yet.
+  - dialog [ref=f22e121]:
+    - generic [ref=f22e122]:
+      - heading "Delete Profile?" [level=2] [ref=f22e123]
+      - paragraph [ref=f22e124]: Dadi
+      - generic [ref=f22e125]: This permanently deletes all logs, plans, and appointments. This cannot be undone.
+      - generic [ref=f22e126]:
+        - button "Yes, delete" [ref=f22e127] [cursor=pointer]
+        - button "Cancel" [active] [ref=f22e128] [cursor=pointer]

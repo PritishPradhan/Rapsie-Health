@@ -12,6 +12,8 @@ Fully deterministic. No model required, so it works offline.
 import hashlib
 from typing import Any, Dict, List, Optional
 
+import i18n
+
 # Movement patterns we rotate through so a week is balanced.
 PUSH, PULL, SQUAT, HINGE, CORE, CARDIO, MOBILITY = (
     "push", "pull", "squat", "hinge", "core", "cardio", "mobility"
@@ -20,81 +22,81 @@ PUSH, PULL, SQUAT, HINGE, CORE, CARDIO, MOBILITY = (
 # level: 1 = never trained, 2 = returning, 3 = trains already
 EXERCISES: List[Dict[str, Any]] = [
     # push
-    {"name": "Wall push-up", "pattern": PUSH, "level": 1, "equipment": "none",
+    {"id": "wall_pushup", "name": "Wall push-up", "pattern": PUSH, "level": 1, "equipment": "none",
      "dose": "3 x 10", "cue": "Hands at chest height, body in one line, elbows tucked to about 45°.", "avoid": ["wrist"]},
-    {"name": "Incline push-up (hands on desk or bed)", "pattern": PUSH, "level": 2, "equipment": "none",
+    {"id": "incline_pushup", "name": "Incline push-up (hands on desk or bed)", "pattern": PUSH, "level": 2, "equipment": "none",
      "dose": "3 x 8", "cue": "The lower the surface, the harder it gets. Ribs down, no sagging hips.", "avoid": ["wrist", "shoulder"]},
-    {"name": "Push-up", "pattern": PUSH, "level": 3, "equipment": "none",
+    {"id": "pushup", "name": "Push-up", "pattern": PUSH, "level": 3, "equipment": "none",
      "dose": "4 x 8", "cue": "Full range or nothing. Stop the set two reps before form breaks.", "avoid": ["wrist", "shoulder"]},
-    {"name": "Band overhead press", "pattern": PUSH, "level": 2, "equipment": "bands",
+    {"id": "band_overhead_press", "name": "Band overhead press", "pattern": PUSH, "level": 2, "equipment": "bands",
      "dose": "3 x 12", "cue": "Stand on the band, press straight up, do not arch your lower back.", "avoid": ["shoulder"]},
-    {"name": "Dumbbell floor press", "pattern": PUSH, "level": 2, "equipment": "dumbbells",
+    {"id": "db_floor_press", "name": "Dumbbell floor press", "pattern": PUSH, "level": 2, "equipment": "dumbbells",
      "dose": "3 x 10", "cue": "Elbows stop at the floor. Kinder on the shoulder than a bench press.", "avoid": []},
 
     # pull
-    {"name": "Band row", "pattern": PULL, "level": 1, "equipment": "bands",
+    {"id": "band_row", "name": "Band row", "pattern": PULL, "level": 1, "equipment": "bands",
      "dose": "3 x 12", "cue": "Pull to the ribs, squeeze the shoulder blades, do not shrug.", "avoid": []},
-    {"name": "Towel row (door anchor)", "pattern": PULL, "level": 1, "equipment": "none",
+    {"id": "towel_row", "name": "Towel row (door anchor)", "pattern": PULL, "level": 1, "equipment": "none",
      "dose": "3 x 12", "cue": "Loop a towel around a sturdy handle, lean back, row yourself up.", "avoid": ["shoulder"]},
-    {"name": "Prone Y-T-W raise", "pattern": PULL, "level": 1, "equipment": "none",
+    {"id": "prone_ytw", "name": "Prone Y-T-W raise", "pattern": PULL, "level": 1, "equipment": "none",
      "dose": "2 x 8 each", "cue": "Face down, lift the arms a few centimetres only. This is the desk-posture antidote.", "avoid": []},
-    {"name": "Dumbbell single-arm row", "pattern": PULL, "level": 2, "equipment": "dumbbells",
+    {"id": "db_single_arm_row", "name": "Dumbbell single-arm row", "pattern": PULL, "level": 2, "equipment": "dumbbells",
      "dose": "3 x 10 each", "cue": "Flat back, hand on a chair, drive the elbow past your ribs.", "avoid": ["back"]},
-    {"name": "Inverted row / assisted pull-up", "pattern": PULL, "level": 3, "equipment": "gym",
+    {"id": "inverted_row", "name": "Inverted row / assisted pull-up", "pattern": PULL, "level": 3, "equipment": "gym",
      "dose": "4 x 6", "cue": "Slow on the way down — that half is where the strength is built.", "avoid": ["shoulder"]},
 
     # squat
-    {"name": "Sit-to-stand from a chair", "pattern": SQUAT, "level": 1, "equipment": "none",
+    {"id": "sit_to_stand", "name": "Sit-to-stand from a chair", "pattern": SQUAT, "level": 1, "equipment": "none",
      "dose": "3 x 10", "cue": "Touch the chair, do not collapse into it. Knees track over the toes.", "avoid": []},
-    {"name": "Bodyweight squat", "pattern": SQUAT, "level": 2, "equipment": "none",
+    {"id": "bodyweight_squat", "name": "Bodyweight squat", "pattern": SQUAT, "level": 2, "equipment": "none",
      "dose": "3 x 12", "cue": "Feet shoulder width, chest up, go as deep as you can hold position.", "avoid": ["knee"]},
-    {"name": "Split squat (hold a wall)", "pattern": SQUAT, "level": 2, "equipment": "none",
+    {"id": "split_squat", "name": "Split squat (hold a wall)", "pattern": SQUAT, "level": 2, "equipment": "none",
      "dose": "3 x 8 each", "cue": "Back knee drops straight down. Hold the wall until balance improves.", "avoid": ["knee"]},
-    {"name": "Goblet squat", "pattern": SQUAT, "level": 3, "equipment": "dumbbells",
+    {"id": "goblet_squat", "name": "Goblet squat", "pattern": SQUAT, "level": 3, "equipment": "dumbbells",
      "dose": "4 x 10", "cue": "Weight at the chest, elbows inside the knees at the bottom.", "avoid": ["knee"]},
 
     # hinge
-    {"name": "Glute bridge", "pattern": HINGE, "level": 1, "equipment": "none",
+    {"id": "glute_bridge", "name": "Glute bridge", "pattern": HINGE, "level": 1, "equipment": "none",
      "dose": "3 x 12", "cue": "Drive through the heels, squeeze at the top, ribs stay down.", "avoid": []},
-    {"name": "Hip hinge to a wall", "pattern": HINGE, "level": 1, "equipment": "none",
+    {"id": "hip_hinge_wall", "name": "Hip hinge to a wall", "pattern": HINGE, "level": 1, "equipment": "none",
      "dose": "3 x 10", "cue": "Stand a foot from a wall, push the hips back to touch it. Back stays flat.", "avoid": []},
-    {"name": "Single-leg glute bridge", "pattern": HINGE, "level": 2, "equipment": "none",
+    {"id": "single_leg_glute_bridge", "name": "Single-leg glute bridge", "pattern": HINGE, "level": 2, "equipment": "none",
      "dose": "3 x 8 each", "cue": "Hips level throughout. If they tilt, go back to two legs.", "avoid": []},
-    {"name": "Dumbbell Romanian deadlift", "pattern": HINGE, "level": 3, "equipment": "dumbbells",
+    {"id": "db_rdl", "name": "Dumbbell Romanian deadlift", "pattern": HINGE, "level": 3, "equipment": "dumbbells",
      "dose": "3 x 10", "cue": "Soft knees, weights close to the legs, stop when the hamstrings tighten.", "avoid": ["back"]},
 
     # core
-    {"name": "Dead bug", "pattern": CORE, "level": 1, "equipment": "none",
+    {"id": "dead_bug", "name": "Dead bug", "pattern": CORE, "level": 1, "equipment": "none",
      "dose": "3 x 8 each", "cue": "Lower back stays pressed to the floor. Slow beats many.", "avoid": []},
-    {"name": "Front plank", "pattern": CORE, "level": 1, "equipment": "none",
+    {"id": "front_plank", "name": "Front plank", "pattern": CORE, "level": 1, "equipment": "none",
      "dose": "3 x 20 sec", "cue": "Squeeze glutes, tuck the ribs. Stop the moment the hips sag.", "avoid": ["wrist", "back"]},
-    {"name": "Side plank (knees down)", "pattern": CORE, "level": 2, "equipment": "none",
+    {"id": "side_plank_knees", "name": "Side plank (knees down)", "pattern": CORE, "level": 2, "equipment": "none",
      "dose": "3 x 20 sec each", "cue": "Stack the shoulders, lift the hip toward the ceiling.", "avoid": ["shoulder"]},
-    {"name": "Bird dog", "pattern": CORE, "level": 1, "equipment": "none",
+    {"id": "bird_dog", "name": "Bird dog", "pattern": CORE, "level": 1, "equipment": "none",
      "dose": "3 x 8 each", "cue": "Opposite arm and leg, no rotation through the hips. Balance a cup on your back.", "avoid": []},
 
     # cardio
-    {"name": "Brisk walk", "pattern": CARDIO, "level": 1, "equipment": "none",
+    {"id": "brisk_walk", "name": "Brisk walk", "pattern": CARDIO, "level": 1, "equipment": "none",
      "dose": "15 min", "cue": "Fast enough that talking takes effort. Outdoors if you can — daylight helps sleep.", "avoid": []},
-    {"name": "Stair intervals", "pattern": CARDIO, "level": 2, "equipment": "none",
+    {"id": "stair_intervals", "name": "Stair intervals", "pattern": CARDIO, "level": 2, "equipment": "none",
      "dose": "6 x (up + walk down)", "cue": "Hostel or office stairs work fine. Walk down, never run down.", "avoid": ["knee"]},
-    {"name": "Marching in place / high knees", "pattern": CARDIO, "level": 1, "equipment": "none",
+    {"id": "marching", "name": "Marching in place / high knees", "pattern": CARDIO, "level": 1, "equipment": "none",
      "dose": "4 x 45 sec", "cue": "For a small room. Land softly, stay on the balls of the feet.", "avoid": ["knee"]},
-    {"name": "Skipping", "pattern": CARDIO, "level": 3, "equipment": "none",
+    {"id": "skipping", "name": "Skipping", "pattern": CARDIO, "level": 3, "equipment": "none",
      "dose": "6 x 45 sec", "cue": "Small bounces, wrists doing the work, not the arms.", "avoid": ["knee", "foot"]},
 
     # mobility
-    {"name": "Cat-cow", "pattern": MOBILITY, "level": 1, "equipment": "none",
+    {"id": "cat_cow", "name": "Cat-cow", "pattern": MOBILITY, "level": 1, "equipment": "none",
      "dose": "10 slow reps", "cue": "Move with the breath. Arch on the inhale, round on the exhale.", "avoid": ["wrist"]},
-    {"name": "Thoracic rotation (open book)", "pattern": MOBILITY, "level": 1, "equipment": "none",
+    {"id": "thoracic_rotation", "name": "Thoracic rotation (open book)", "pattern": MOBILITY, "level": 1, "equipment": "none",
      "dose": "8 each side", "cue": "Side lying, knees stacked, follow your top hand with your eyes.", "avoid": []},
-    {"name": "Hip flexor stretch (half kneel)", "pattern": MOBILITY, "level": 1, "equipment": "none",
+    {"id": "hip_flexor_stretch", "name": "Hip flexor stretch (half kneel)", "pattern": MOBILITY, "level": 1, "equipment": "none",
      "dose": "45 sec each", "cue": "Squeeze the back glute first, then ease forward. Do not arch the back.", "avoid": ["knee"]},
-    {"name": "Chest doorway stretch", "pattern": MOBILITY, "level": 1, "equipment": "none",
+    {"id": "chest_doorway_stretch", "name": "Chest doorway stretch", "pattern": MOBILITY, "level": 1, "equipment": "none",
      "dose": "45 sec each", "cue": "Forearm on the door frame, step through slowly. Direct fix for hunched posture.", "avoid": ["shoulder"]},
-    {"name": "Neck chin tuck", "pattern": MOBILITY, "level": 1, "equipment": "none",
+    {"id": "chin_tuck", "name": "Neck chin tuck", "pattern": MOBILITY, "level": 1, "equipment": "none",
      "dose": "10 x 5 sec", "cue": "Chin straight back, not down. You should feel a stretch at the skull base.", "avoid": []},
-    {"name": "Calf and hamstring stretch", "pattern": MOBILITY, "level": 1, "equipment": "none",
+    {"id": "calf_hamstring_stretch", "name": "Calf and hamstring stretch", "pattern": MOBILITY, "level": 1, "equipment": "none",
      "dose": "45 sec each", "cue": "Gentle tension, never sharp pain. Breathe out into it.", "avoid": []},
 ]
 
@@ -114,6 +116,33 @@ GOALS = {
 }
 
 LEVELS = {"new": 1, "returning": 2, "regular": 3}
+
+# English display text for the form ids. Hoisted out of options() because the
+# plan summary needs the same words, and two copies of a label drift apart the
+# first time one of them is reworded. Order is the order they are offered in.
+LEVEL_LABELS = {
+    "new": "Never really trained",
+    "returning": "Coming back after a break",
+    "regular": "Already train regularly",
+}
+EQUIPMENT_LABELS = {
+    "none": "Nothing — bodyweight only",
+    "bands": "Resistance bands",
+    "dumbbells": "Dumbbells at home",
+    "gym": "Full gym access",
+}
+LIMIT_LABELS = {
+    "knee": "Knees",
+    "back": "Lower back",
+    "shoulder": "Shoulders",
+    "wrist": "Wrists",
+    "foot": "Feet / ankles",
+}
+
+
+def _label(prefix: str, key: str, table: Dict[str, str], lang: str) -> str:
+    """Translated display text for a form id, English label as the fallback."""
+    return i18n.plan_text(lang, "%s.%s" % (prefix, key), table.get(key, key))
 
 # Weekly pattern templates, indexed by how many days the person will commit to.
 DAY_TEMPLATES = {
@@ -165,6 +194,24 @@ def _pick(pattern: str, level: int, equipment: str, limits: List[str],
     return preferred[(seed + offset) % len(preferred)]
 
 
+def _render(ex: Dict[str, Any], lang: str, dose: Optional[str] = None) -> Dict[str, Any]:
+    """
+    The display strings for one exercise, in `lang`.
+
+    Selection has already happened by this point — this only swaps the text, so
+    a Hindi and an English plan built from the same profile prescribe exactly
+    the same movements. The English literals in EXERCISES are passed through as
+    the fallback, so an untranslated language or a missing key still renders a
+    complete, readable exercise rather than a blank.
+    """
+    key = "ex.%s." % ex["id"]
+    return {
+        "name": i18n.plan_text(lang, key + "name", ex["name"]),
+        "dose": dose if dose is not None else i18n.plan_text(lang, key + "dose", ex["dose"]),
+        "cue": i18n.plan_text(lang, key + "cue", ex["cue"]),
+    }
+
+
 def build_plan(profile: Dict[str, Any]) -> Dict[str, Any]:
     """
     profile keys:
@@ -175,6 +222,9 @@ def build_plan(profile: Dict[str, Any]) -> Dict[str, Any]:
       goal       energy | strength | posture | weight | stress
       limits     list of: knee, back, wrist, shoulder, foot
       role       student | worker
+      lang       BCP-47 code; content is emitted in this language, English if
+                 the language has no plan pack. Selection is unaffected — the
+                 language changes the wording, never which exercises are given.
     """
     try:
         days = max(2, min(int(profile.get("days", 3)), 6))
@@ -195,7 +245,10 @@ def build_plan(profile: Dict[str, Any]) -> Dict[str, Any]:
         goal = "energy"
     limits = [str(x).lower() for x in (profile.get("limits") or [])]
     role = str(profile.get("role", "student")).lower()
+    lang = str(profile.get("lang") or i18n.DEFAULT_LANG)
 
+    # `lang` is deliberately absent from _seed(): switching language must return
+    # the same week, reworded, not reshuffle the exercises under the reader.
     seed = _seed(profile)
     emphasis = GOALS[goal]["emphasis"]
 
@@ -226,124 +279,146 @@ def build_plan(profile: Dict[str, Any]) -> Dict[str, Any]:
         for j, pat in enumerate(ordered):
             ex = _pick(pat, level, equipment, limits, seed, i * 7 + j)
             if ex:
-                main.append({
-                    "name": ex["name"], "dose": ex["dose"],
-                    "cue": ex["cue"], "pattern": ex["pattern"],
-                })
+                entry = _render(ex, lang)
+                entry["pattern"] = ex["pattern"]     # id, not display text
+                main.append(entry)
 
-        warmup = []
+        warm_dose = i18n.plan_text(lang, "dose.warmup", "30-45 sec")
+        warmup, warmed = [], []
         for j, pat in enumerate([MOBILITY, MOBILITY]):
             ex = _pick(pat, level, equipment, limits, seed, i * 11 + j + 3)
-            if ex and all(w["name"] != ex["name"] for w in warmup):
-                warmup.append({"name": ex["name"], "dose": "30-45 sec", "cue": ex["cue"]})
+            # De-duplicate on the exercise id, not the rendered name: two
+            # languages spell the same movement differently, and comparing
+            # display text would let the same warm-up through twice.
+            if ex and ex["id"] not in warmed:
+                warmed.append(ex["id"])
+                warmup.append(_render(ex, lang, dose=warm_dose))
 
         cooldown = _pick(MOBILITY, level, equipment, limits, seed, i * 13 + 5)
 
         sessions.append({
-            "day": DAY_NAMES[i],
-            "focus": " + ".join(sorted(set(p for p in ordered))).title(),
+            "day": i18n.plan_text(lang, "day.%d" % (i + 1), DAY_NAMES[i]),
+            # Sorted on the English pattern ids so the focus line lists the
+            # same movements in the same order whatever the language.
+            "focus": " + ".join(
+                i18n.plan_text(lang, "pattern.%s" % p, p.title())
+                for p in sorted(set(ordered))
+            ),
             "minutes": minutes,
             "warmup": warmup,
             "main": main,
-            "cooldown": ([{"name": cooldown["name"], "dose": cooldown["dose"], "cue": cooldown["cue"]}]
-                         if cooldown else []),
+            "cooldown": [_render(cooldown, lang)] if cooldown else [],
         })
 
     rest_days = 7 - days
-    notes = _notes(role, level_key, goal, limits, minutes, days)
+    notes = _notes(role, level_key, goal, limits, minutes, days, lang)
 
     return {
         "summary": {
             "days_per_week": days,
             "rest_days": rest_days,
             "minutes_per_session": minutes,
+            # ids stay English so the client can key off them; the *_label
+            # fields beside them carry the text meant for the reader.
             "level": level_key,
+            "level_label": _label("level", level_key, LEVEL_LABELS, lang),
             "equipment": equipment,
+            "equipment_label": _label("equip", equipment, EQUIPMENT_LABELS, lang),
             "goal": goal,
-            "goal_label": GOALS[goal]["label"],
+            "goal_label": i18n.plan_text(lang, "goal.%s" % goal, GOALS[goal]["label"]),
             "limits": limits,
+            "limit_labels": [_label("limit", x, LIMIT_LABELS, lang) for x in limits],
         },
         "sessions": sessions,
         "rules": [
-            "Stop a set two reps before your form breaks. That is the working set, not a failure.",
-            "Muscle soreness for a day or two is normal. Sharp joint pain is not — stop and reassess.",
-            "A missed day is one missed day. Restart on the next scheduled day, not next month.",
-            "Progress by adding one rep per set before you add weight or difficulty.",
+            i18n.plan_text(lang, "rule.form",
+                "Stop a set two reps before your form breaks. That is the working set, not a failure."),
+            i18n.plan_text(lang, "rule.soreness",
+                "Muscle soreness for a day or two is normal. Sharp joint pain is not — stop and reassess."),
+            i18n.plan_text(lang, "rule.missed",
+                "A missed day is one missed day. Restart on the next scheduled day, not next month."),
+            i18n.plan_text(lang, "rule.progress",
+                "Progress by adding one rep per set before you add weight or difficulty."),
         ],
         "notes": notes,
-        "disclaimer": (
+        # The client prefers its own localised copy of this warning and keeps
+        # this as the fallback; both say the same four things, and neither may
+        # be narrowed to fewer conditions than the English above.
+        "disclaimer": i18n.plan_text(lang, "disclaimer",
             "Check with a doctor before starting if you have a heart condition, are pregnant, "
-            "are recovering from surgery or injury, or have been told to avoid exercise."
-        ),
+            "are recovering from surgery or injury, or have been told to avoid exercise."),
+        "lang": lang,
     }
 
 
 def _notes(role: str, level: str, goal: str, limits: List[str],
-           minutes: int, days: int) -> List[str]:
+           minutes: int, days: int, lang: str = "") -> List[str]:
     notes: List[str] = []
 
+    def add(key: str, english: str) -> None:
+        notes.append(i18n.plan_text(lang, key, english))
+
     if role == "student":
-        notes.append(
+        add("note.student",
             "Anchor the session to something that already happens daily — right after your last "
             "class, or before your evening study block. A fixed cue beats motivation."
         )
     else:
-        notes.append(
+        add("note.worker",
             "Put the session in your calendar as a real block. Unscheduled exercise is the first "
             "thing a busy week deletes."
         )
 
     if level == "new":
-        notes.append(
+        add("note.new",
             "Your first two weeks should feel too easy. That is deliberate — the goal is to build "
             "the habit before you build the load."
         )
     if minutes <= 15:
-        notes.append(
+        add("note.short",
             "Short sessions work. Consistency at 15 minutes beats an hour you do twice and abandon."
         )
     if days >= 5:
-        notes.append(
+        add("note.many_days",
             "Five or more days is ambitious for a new routine. If you slip, drop to three good days "
             "rather than quitting the week."
         )
     if goal == "posture":
-        notes.append(
+        add("note.posture",
             "Posture work only holds if the desk changes too: screen top at eye level, elbows at 90°, "
             "feet flat. Do a desk reset every 90 minutes."
         )
     if goal == "stress":
-        notes.append(
+        add("note.stress",
             "For stress specifically, outdoor daylight walking outperforms indoor cardio — the light "
             "exposure helps your sleep as much as the movement does."
         )
     if limits:
-        notes.append(
+        # Sort on the ids so the list order is stable across languages, then
+        # render each one in the reader's language.
+        # .lower() puts the English labels back into mid-sentence case
+        # ("Feet / ankles" -> "feet / ankles"); it is a no-op on Devanagari
+        # and Bengali, which have no letter case to flatten.
+        named = ", ".join(_label("limit", x, LIMIT_LABELS, lang).lower()
+                          for x in sorted(limits))
+        notes.append(i18n.plan_text(lang, "note.limits",
             "Exercises that commonly aggravate %s have been left out. If something still hurts, "
-            "skip it and mention it to a physiotherapist." % ", ".join(sorted(limits))
-        )
+            "skip it and mention it to a physiotherapist.") % named)
     return notes
 
 
-def options() -> Dict[str, Any]:
+def options(lang: str = "") -> Dict[str, Any]:
+    """
+    The Move form's dropdowns. `lang` translates the labels; the ids the client
+    posts back are unchanged, so a translated form still builds the same plan.
+    """
+    def opts(prefix: str, table: Dict[str, str]) -> List[Dict[str, str]]:
+        return [{"id": k, "label": _label(prefix, k, table, lang)} for k in table]
+
     return {
-        "goals": [{"id": k, "label": v["label"]} for k, v in GOALS.items()],
-        "levels": [
-            {"id": "new", "label": "Never really trained"},
-            {"id": "returning", "label": "Coming back after a break"},
-            {"id": "regular", "label": "Already train regularly"},
-        ],
-        "equipment": [
-            {"id": "none", "label": "Nothing — bodyweight only"},
-            {"id": "bands", "label": "Resistance bands"},
-            {"id": "dumbbells", "label": "Dumbbells at home"},
-            {"id": "gym", "label": "Full gym access"},
-        ],
-        "limits": [
-            {"id": "knee", "label": "Knees"},
-            {"id": "back", "label": "Lower back"},
-            {"id": "shoulder", "label": "Shoulders"},
-            {"id": "wrist", "label": "Wrists"},
-            {"id": "foot", "label": "Feet / ankles"},
-        ],
+        "goals": [{"id": k, "label": i18n.plan_text(lang, "goal.%s" % k, v["label"])}
+                  for k, v in GOALS.items()],
+        "levels": opts("level", LEVEL_LABELS),
+        "equipment": opts("equip", EQUIPMENT_LABELS),
+        "limits": opts("limit", LIMIT_LABELS),
     }

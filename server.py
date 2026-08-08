@@ -167,6 +167,12 @@ BODY_SCHEMAS: Dict[Tuple[str, str], Dict[str, Tuple[str, Optional[int]]]] = {
         "relation": (_STR, 12),
     },
     ("POST", "/api/profile/delete"): {"profile_id": (_STR, 40)},
+    ("POST", "/api/profile/restore"): {"profile_id": (_STR, 40)},
+    ("POST", "/api/profile/purge"): {"profile_id": (_STR, 40)},
+    ("POST", "/api/profile/pin"): {
+        "profile_id": (_STR, 40), "pin": (_STR, 6), "current_pin": (_STR, 6),
+    },
+    ("POST", "/api/profile/unlock"): {"profile_id": (_STR, 40), "pin": (_STR, 6)},
     ("POST", "/api/chat"): {
         "message": (_STR, 4000), "lang": (_STR, 12), "mode": (_STR, 20),
         "profile_id": (_STR, 40), "region": (_STR, 60), "severity": (_STR, 20),
@@ -256,7 +262,11 @@ RL_MODEL_PATHS = {"/api/chat", "/api/region", "/api/wellness/suggest"}
 # generic write limit would allow both a feasible brute force and a cheap CPU
 # drain. Logout is not here: it is idempotent and locking someone out of
 # signing out is worse than the traffic it saves.
-RL_AUTH_PATHS = {"/api/auth/login", "/api/auth/signup"}
+# A 4-digit PIN is 10,000 guesses, which is minutes of unthrottled scripting.
+# The unlock endpoint shares the credential budget for exactly that reason; it
+# is the only thing standing between a guess and a family member's health log.
+RL_AUTH_PATHS = {"/api/auth/guest", "/api/auth/login", "/api/auth/signup",
+                 "/api/profile/unlock", "/api/profile/pin"}
 
 _rl_hits: Dict[Tuple[str, str], deque] = defaultdict(deque)
 _rl_lock = threading.Lock()
@@ -322,7 +332,7 @@ _CTX = threading.local()
 PUBLIC_PATHS = {
     "/api/bootstrap", "/api/ui", "/api/emergency", "/api/triage", "/api/region",
     "/api/wellness", "/api/care/providers", "/api/chat",
-    "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me",
+    "/api/auth/guest", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me",
     "/api/health",
 }
 
@@ -339,17 +349,73 @@ def require_user() -> Dict[str, Any]:
 
 
 def require_profile(profile_id: str) -> str:
-    """The row-level gate. Returns the id only if the signed-in user owns it."""
+    """The row-level gate. Returns the id only if the signed-in user owns it
+    and — for a PIN-protected family member — has unlocked it this session."""
     user = require_user()
     pid = (profile_id or "").strip()
     if not pid or not store.owns_profile(user["id"], pid):
         raise ApiError("Profile not found.", 404)
+    if not profile_unlocked(pid):
+        raise ApiError("This profile is locked. Enter its PIN to open it.", 423)
     return pid
+
+
+# ---------------------------------------------------------------------------
+# Profile PIN unlocks
+#
+# Keyed by (session token, profile id) and held in memory only, which is what
+# makes an unlock session-scoped: signing out drops the token's entries, and a
+# restart drops all of them. Nothing about an unlock is written to disk, so a
+# stolen database reveals which profiles have a PIN but never which were open.
+#
+# A locked profile is refused with 423, not 404: the family already knows the
+# member exists — pretending otherwise would just make the app look broken.
+# ---------------------------------------------------------------------------
+
+_UNLOCKED: set = set()
+_unlock_lock = threading.Lock()
+
+
+def profile_unlocked(profile_id: str) -> bool:
+    """True when the profile has no PIN, or this session has already entered it."""
+    user = current_user()
+    if not user or not profile_id:
+        return False
+    if not store.profile_pin_set(profile_id, user["id"]):
+        return True
+    with _unlock_lock:
+        return (getattr(_CTX, "token", "") or "", profile_id) in _UNLOCKED
 
 
 def _valid_email(value: str) -> bool:
     value = (value or "").strip()
     return 2 < len(value) <= 254 and value.count("@") == 1 and "." in value.split("@")[1]
+
+
+def _auth_user(user: Dict[str, Any]) -> Dict[str, Any]:
+    """The browser only needs an auth mode and an email for email accounts.
+    Guest identities are deliberately opaque: exposing their generated local
+    address would make it look like a real account identifier."""
+    kind = user.get("kind", "email")
+    return {
+        "kind": kind,
+        "email": user.get("email", "") if kind == "email" else "",
+    }
+
+
+def h_auth_guest(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Start a local guest session.
+
+    A guest is a real, passwordless local identity so family profiles, plans,
+    appointment requests and logs remain scoped to this browser's session. It
+    is not an OAuth or cloud account, and the opaque token stays in the
+    HttpOnly cookie just like an email session.
+    """
+    user = current_user()
+    if user is None:
+        user = store.create_guest_user()
+        _CTX.set_cookie = store.create_session(user["id"])
+    return {"user": _auth_user(user)}
 
 
 def h_auth_signup(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
@@ -366,8 +432,11 @@ def h_auth_signup(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]
     # first account — otherwise upgrading would strand an existing family's
     # history behind a login nobody owns.
     adopted = store.claim_unowned_profiles(user["id"])
+    previous = current_user()
+    if previous and previous.get("kind") == "guest":
+        adopted += store.claim_guest_profiles(previous["id"], user["id"])
     _CTX.set_cookie = store.create_session(user["id"])
-    return {"user": {"email": user["email"]}, "adopted_profiles": adopted}
+    return {"user": _auth_user(user), "adopted_profiles": adopted}
 
 
 def h_auth_login(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
@@ -376,18 +445,24 @@ def h_auth_login(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
         # One message for both "no such account" and "wrong password".
         raise ApiError("Email or password is incorrect.", 401)
     _CTX.set_cookie = store.create_session(user["id"])
-    return {"user": {"email": user["email"]}}
+    return {"user": _auth_user(user)}
 
 
 def h_auth_logout(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
-    store.delete_session(getattr(_CTX, "token", "") or "")
+    token = getattr(_CTX, "token", "") or ""
+    store.delete_session(token)
+    # Every profile this session had open relocks. Signing out on a shared phone
+    # must not leave a family member's log one tap away for whoever picks it up.
+    with _unlock_lock:
+        _UNLOCKED.difference_update(
+            {pair for pair in _UNLOCKED if pair[0] == token})
     _CTX.clear_cookie = True
     return {"ok": True}
 
 
 def h_auth_me(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
     user = current_user()
-    return {"user": {"email": user["email"]} if user else None}
+    return {"user": _auth_user(user) if user else None}
 
 
 _STARTED_AT = time.time()
@@ -420,7 +495,7 @@ def h_bootstrap(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
             "back": bodymap.list_regions("back"),
         },
         "wellness": wellness.list_protocols(),
-        "fitness_options": fitness.options(),
+        "fitness_options": fitness.options(lang),
         "care": care.directory_meta(),
         "emergency": safety.emergency_numbers(region_code),
         "model": brain.status(),
@@ -440,6 +515,12 @@ def h_ui(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
 
 def h_profile(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
     user = require_user()
+    # Editing an existing member goes through the same gate as reading them, so
+    # a locked profile cannot be renamed — or have its relation flipped to
+    # 'self' — by someone who does not know the PIN. A new profile has no id and
+    # nothing to unlock.
+    if (body.get("id") or "").strip():
+        require_profile(body["id"])
     profile = store.upsert_profile(body or {}, user["id"])
     if profile is None:                  # id supplied that the caller does not own
         raise ApiError("Profile not found.", 404)
@@ -447,28 +528,138 @@ def h_profile(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
 
 def h_profiles(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
     user = require_user()
+    # The switcher has to name every member, including the locked ones — hiding
+    # them would make a family think a profile had been deleted. `locked` is the
+    # only thing that leaks, and it is what the UI needs to know when to ask.
+    profiles = store.list_profiles(user["id"])
+    for p in profiles:
+        p["locked"] = bool(p.get("pin_set")) and not profile_unlocked(p["id"])
     return {
-        "profiles": store.list_profiles(user["id"]),
+        "profiles": profiles,
+        # Archived members ride along on the call the app already makes, rather
+        # than a second endpoint the switcher would have to wait for. They carry
+        # no `locked` flag: an archived profile cannot be opened at all, so the
+        # question does not arise until it is restored.
+        "archived": store.list_profiles(user["id"], archived=True),
         "relations": list(store.RELATIONS),
     }
 
 
 def h_profile_delete(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Archive, not delete — see store.archive_profile. The route keeps its name
+    so nothing else has to change; what it does to the rows is what changed."""
+    user = require_user()
+    pid = require_profile(body.get("profile_id", ""))
+    if store.count_active_profiles(user["id"]) <= 1:
+        raise ApiError(
+            "You cannot remove the only profile. Add another one first.", 400)
+    if not store.archive_profile(pid, user["id"]):
+        raise ApiError("Profile not found.", 404)
+    # Archiving relocks, for every session, not just this one. Otherwise the
+    # session that archived a PIN-protected member would get it back unlocked
+    # on restore — and the phone may well have changed hands in between.
+    with _unlock_lock:
+        _UNLOCKED.difference_update({p for p in _UNLOCKED if p[1] == pid})
+    return {"archived": True}
+
+
+def h_profile_purge(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Permanently delete an archived member. The irreversible one.
+
+    Not routed through require_profile() for the same reason restore is not:
+    that gate treats an archived profile as absent. Ownership and the
+    archived-only rule are both enforced inside store.purge_profile()'s DELETE,
+    so an active profile id answers 404 here rather than being destroyed.
+    """
     user = require_user()
     pid = (body.get("profile_id") or "").strip()
-    if not store.delete_profile(pid, user["id"]):
+    if not pid or not store.purge_profile(pid, user["id"]):
+        raise ApiError("Archived profile not found.", 404)
+    # The id is gone; any session still holding an unlock for it is holding a
+    # key to nothing. Drop them so the set cannot accumulate dead entries.
+    with _unlock_lock:
+        _UNLOCKED.difference_update({p for p in _UNLOCKED if p[1] == pid})
+    return {"purged": True}
+
+
+def h_profile_restore(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Bring an archived member back, with everything still attached.
+
+    Not routed through require_profile(): that gate treats archived profiles as
+    absent, which is the whole point everywhere else. Ownership is enforced
+    inside restore_profile() by the UPDATE's own WHERE clause. A restored
+    profile that had a PIN is still locked — restoring does not unlock."""
+    user = require_user()
+    pid = (body.get("profile_id") or "").strip()
+    if not pid or not store.restore_profile(pid, user["id"]):
+        raise ApiError("Archived profile not found.", 404)
+    return {"restored": True}
+
+
+def h_profile_pin(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Set, change or remove a family member's PIN.
+
+    Changing or removing one always costs the current PIN, so an unlocked
+    session is not a licence to strip the lock off and walk away with it.
+    """
+    user = require_user()
+    pid = (body.get("profile_id") or "").strip()
+    if not pid or not store.owns_profile(user["id"], pid):
         raise ApiError("Profile not found.", 404)
-    return {"deleted": True}
+
+    pin = (body.get("pin") or "").strip()
+    if pin and not (4 <= len(pin) <= 6 and pin.isdigit()):
+        raise ApiError("PIN must be 4 to 6 digits.", 400)
+
+    if store.profile_pin_set(pid, user["id"]):
+        if not store.verify_profile_pin(pid, user["id"], (body.get("current_pin") or "").strip()):
+            raise ApiError("That PIN is not correct.", 403)
+    elif not pin:
+        return {"pin_set": False}        # removing a PIN that was never there
+
+    if not store.set_profile_pin(pid, user["id"], pin):
+        raise ApiError("Your own profile cannot be locked.", 400)
+
+    # A fresh PIN leaves the profile open for whoever just set it; removing one
+    # makes the unlock record meaningless. Either way this session is current.
+    _set_unlocked(pid, bool(pin))
+    return {"pin_set": bool(pin)}
+
+
+def h_profile_unlock(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    user = require_user()
+    pid = (body.get("profile_id") or "").strip()
+    if not pid or not store.owns_profile(user["id"], pid):
+        raise ApiError("Profile not found.", 404)
+    if not store.profile_pin_set(pid, user["id"]):
+        return {"unlocked": True}        # nothing to unlock
+    if not store.verify_profile_pin(pid, user["id"], (body.get("pin") or "").strip()):
+        # No hint about how close they were, and no lockout counter: a wrong PIN
+        # on a family phone is usually the wrong person, and the rate limiter
+        # already caps guessing. Locking the profile harder would punish the
+        # member who owns it.
+        raise ApiError("That PIN is not correct.", 403)
+    _set_unlocked(pid, True)
+    return {"unlocked": True}
+
+
+def _set_unlocked(profile_id: str, unlocked: bool) -> None:
+    key = (getattr(_CTX, "token", "") or "", profile_id)
+    with _unlock_lock:
+        _UNLOCKED.add(key) if unlocked else _UNLOCKED.discard(key)
 
 def h_chat(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
     message = body.get("message", "")
     profile_id = body.get("profile_id", "")
     # Chat is open so the crisis path stays reachable without a login. A profile
-    # only attaches when the caller is signed in and actually owns it; otherwise
-    # the conversation proceeds with no personal context rather than failing.
+    # only attaches when the caller is signed in, actually owns it, and has
+    # unlocked it; otherwise the conversation proceeds with no personal context
+    # rather than failing. A locked member drops to no-context here instead of
+    # raising 423 on purpose — refusing to answer a health question because a
+    # PIN was not entered is the one place this lock must not reach.
     user = current_user()
     profile = (store.get_profile(profile_id, user["id"])
-               if profile_id and user else None)
+               if profile_id and user and profile_unlocked(profile_id) else None)
     if not profile:
         profile_id = ""
 
@@ -518,7 +709,7 @@ def h_region(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
     profile_id = body.get("profile_id", "")
     user = current_user()
     profile = (store.get_profile(profile_id, user["id"])
-               if profile_id and user else None)
+               if profile_id and user and profile_unlocked(profile_id) else None)
     return brain.explain_region(region_id, lang=lang, profile=profile)
 
 
@@ -683,6 +874,7 @@ def h_triage(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 ROUTES: Dict[Tuple[str, str], Callable[[Dict[str, str], Dict[str, Any]], Dict[str, Any]]] = {
+    ("POST", "/api/auth/guest"): h_auth_guest,
     ("POST", "/api/auth/signup"): h_auth_signup,
     ("POST", "/api/auth/login"): h_auth_login,
     ("POST", "/api/auth/logout"): h_auth_logout,
@@ -693,6 +885,10 @@ ROUTES: Dict[Tuple[str, str], Callable[[Dict[str, str], Dict[str, Any]], Dict[st
     ("POST", "/api/profile"): h_profile,
 ("GET", "/api/profiles"): h_profiles,
 ("POST", "/api/profile/delete"): h_profile_delete,
+    ("POST", "/api/profile/restore"): h_profile_restore,
+    ("POST", "/api/profile/purge"): h_profile_purge,
+    ("POST", "/api/profile/pin"): h_profile_pin,
+    ("POST", "/api/profile/unlock"): h_profile_unlock,
     ("POST", "/api/chat"): h_chat,
     ("POST", "/api/region"): h_region,
     ("GET", "/api/region"): h_region,

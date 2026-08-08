@@ -1,10 +1,19 @@
-const CACHE_NAME = 'health-v1';
+// Bumped from v1 because the precache list changed. activateSW() deletes every
+// cache whose name is not this one, so the bump is what actually evicts the old
+// brand/logo.jpeg from browsers that already cached it — dropping the line alone
+// would leave a stale 75KB copy on every existing install forever.
+const CACHE_NAME = 'health-v2';
 const STATIC_ASSETS = [
   '/',
   '/static/app.js',
   '/static/styles.css',
   '/static/human3d.js',
-  '/static/brand/logo.jpeg',
+  // The brand mark. logo.jpeg used to sit here; the page stopped requesting it
+  // when the mark became an inline <symbol>, so it was 75KB of precache paid for
+  // on every install and never read. These two are what the tab and the
+  // installed icon actually use, and together they are ~6KB.
+  '/static/brand/mark.svg',
+  '/static/favicon.png',
 ];
 
 const CACHE_STRATEGIES = {

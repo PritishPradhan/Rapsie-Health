@@ -88,11 +88,12 @@ CREATE TABLE IF NOT EXISTS plans (
 );
 CREATE INDEX IF NOT EXISTS idx_plans_profile ON plans(profile_id, kind, created_at DESC);
 
--- Accounts. One account owns many profiles (a family under one login), which is
--- the model the UI already implied. Passwords are never stored: scrypt output
--- plus a per-user salt, both stdlib, so this adds no dependency.
+-- Accounts. One identity owns many profiles (a family under one local session).
+-- Email passwords are never stored: PBKDF2 output plus a per-user salt, both
+-- stdlib, so this adds no dependency. Guest identities have no password.
 CREATE TABLE IF NOT EXISTS users (
     id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL DEFAULT 'email', -- email | guest
     email       TEXT NOT NULL,
     pw_salt     BLOB NOT NULL,
     pw_hash     BLOB NOT NULL,
@@ -232,7 +233,7 @@ def upsert_profile(profile: Dict[str, Any], user_id: str) -> Optional[Dict[str, 
         row,
     )
     conn.commit()
-    return get_profile(pid, user_id) or row
+    return get_profile(pid, user_id) or dict(row, pin_set=False)
 
 
 def get_profile(profile_id: str, user_id: str) -> Optional[Dict[str, Any]]:
@@ -242,9 +243,27 @@ def get_profile(profile_id: str, user_id: str) -> Optional[Dict[str, Any]]:
     if not profile_id or not user_id:
         return None
     cur = _conn().execute(
-        "SELECT * FROM profiles WHERE id = ? AND user_id = ?", (profile_id, user_id))
+        "SELECT * FROM profiles WHERE id = ? AND user_id = ? AND archived_at = 0",
+        (profile_id, user_id))
     row = cur.fetchone()
-    return dict(row) if row else None
+    return _public_profile(row) if row else None
+
+
+_PIN_COLUMNS = ("pin_salt", "pin_hash", "pin_iters")
+
+
+def _public_profile(row: Any) -> Dict[str, Any]:
+    """A profile as the browser is allowed to see it.
+
+    Every read goes through here so the PIN material cannot leak by someone
+    adding a `SELECT *` and forgetting. The browser gets one boolean — whether
+    a PIN exists — and never the salt, the hash or the iteration count.
+    """
+    out = dict(row)
+    out["pin_set"] = bool(out.get("pin_hash"))
+    for col in _PIN_COLUMNS:
+        out.pop(col, None)
+    return out
 
 
 RELATIONS = ("self", "parent", "child", "elder")
@@ -277,6 +296,27 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # table without pw_iters keeps it forever, and every signup then fails on
     # the missing column. Backfill to the constant that build actually used.
     ucols = set(row[1] for row in conn.execute("PRAGMA table_info(users)"))
+    if ucols and "kind" not in ucols:
+        conn.execute("ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'email'")
+        conn.commit()
+    # Soft delete. 0 means active, which is what every existing row backfills
+    # to. One nullable-ish column instead of an archive table: the rows, their
+    # ids and every foreign reference stay exactly where they were, so nothing
+    # has to be moved back on restore and nothing can be orphaned by a partial
+    # migration.
+    if "archived_at" not in cols:
+        conn.execute("ALTER TABLE profiles ADD COLUMN archived_at REAL NOT NULL DEFAULT 0")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_profiles_active"
+                     " ON profiles(user_id, archived_at)")
+        conn.commit()
+    # Optional per-profile PIN. Empty blob and 0 iterations mean "no PIN", which
+    # is what every existing row backfills to — adding the lock must never lock
+    # anyone out of a profile they already had.
+    if "pin_hash" not in cols:
+        conn.execute("ALTER TABLE profiles ADD COLUMN pin_salt BLOB NOT NULL DEFAULT x''")
+        conn.execute("ALTER TABLE profiles ADD COLUMN pin_hash BLOB NOT NULL DEFAULT x''")
+        conn.execute("ALTER TABLE profiles ADD COLUMN pin_iters INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
     if ucols and "pw_iters" not in ucols:
         conn.execute(
             "ALTER TABLE users ADD COLUMN pw_iters INTEGER NOT NULL DEFAULT %d"
@@ -300,22 +340,44 @@ def create_user(email: str, password: str) -> Optional[Dict[str, Any]]:
     uid = new_id("acct")
     try:
         conn.execute(
-            "INSERT INTO users (id, email, pw_salt, pw_hash, pw_iters, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (id, kind, email, pw_salt, pw_hash, pw_iters, created_at)"
+            " VALUES (?, 'email', ?, ?, ?, ?, ?)",
             (uid, email, salt, _hash_password(password, salt, _PBKDF2_ITERS),
              _PBKDF2_ITERS, time.time()),
         )
         conn.commit()
     except sqlite3.IntegrityError:
         return None                      # email already taken
-    return {"id": uid, "email": email}
+    return {"id": uid, "kind": "email", "email": email}
+
+
+def create_guest_user() -> Dict[str, Any]:
+    """Create a passwordless, local-only identity for a guest session.
+
+    The existing users table deliberately keeps its password columns non-null.
+    A guest has no credential to verify, so those columns receive random bytes,
+    never a password or a reversible stand-in. The generated address is an
+    internal uniqueness key and is never returned to the browser.
+    """
+    conn = _conn()
+    uid = new_id("guest")
+    email = "guest-%s@local.invalid" % secrets.token_hex(16)
+    conn.execute(
+        "INSERT INTO users (id, kind, email, pw_salt, pw_hash, pw_iters, created_at)"
+        " VALUES (?, 'guest', ?, ?, ?, ?, ?)",
+        (uid, email, secrets.token_bytes(16), secrets.token_bytes(_PBKDF2_DKLEN),
+         _PBKDF2_ITERS, time.time()),
+    )
+    conn.commit()
+    return {"id": uid, "kind": "guest", "email": ""}
 
 
 def verify_user(email: str, password: str) -> Optional[Dict[str, Any]]:
     """Check a password. Constant-time compare; no distinction leaked between
     'no such account' and 'wrong password' — the caller must not either."""
     row = _conn().execute(
-        "SELECT * FROM users WHERE lower(email) = lower(?)", ((email or "").strip(),)
+        "SELECT * FROM users WHERE kind = 'email' AND lower(email) = lower(?)",
+        ((email or "").strip(),),
     ).fetchone()
     if row is None:
         # Spend roughly the same work as a real verification so response latency
@@ -325,16 +387,35 @@ def verify_user(email: str, password: str) -> Optional[Dict[str, Any]]:
     if not hmac.compare_digest(
             _hash_password(password, row["pw_salt"], row["pw_iters"]), row["pw_hash"]):
         return None
-    return {"id": row["id"], "email": row["email"]}
+    return {"id": row["id"], "kind": "email", "email": row["email"]}
 
 
 def claim_unowned_profiles(user_id: str) -> int:
     """Adopt pre-accounts profiles. Only ever fires for the first account, so a
     second user cannot sweep up the first user's records."""
     conn = _conn()
-    if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] != 1:
+    if conn.execute("SELECT COUNT(*) FROM users WHERE kind = 'email'").fetchone()[0] != 1:
         return 0
     cur = conn.execute("UPDATE profiles SET user_id = ? WHERE user_id = ''", (user_id,))
+    conn.commit()
+    return cur.rowcount
+
+
+def claim_guest_profiles(guest_user_id: str, email_user_id: str) -> int:
+    """Move a guest's local records to the email account created in this
+    browser session. The server only calls this for the authenticated guest
+    that submitted signup; checking the source kind here keeps the storage
+    helper safe to reuse."""
+    if not guest_user_id or not email_user_id or guest_user_id == email_user_id:
+        return 0
+    conn = _conn()
+    source = conn.execute("SELECT kind FROM users WHERE id = ?", (guest_user_id,)).fetchone()
+    if source is None or source["kind"] != "guest":
+        return 0
+    cur = conn.execute(
+        "UPDATE profiles SET user_id = ? WHERE user_id = ?",
+        (email_user_id, guest_user_id),
+    )
     conn.commit()
     return cur.rowcount
 
@@ -358,13 +439,17 @@ def session_user(token: str) -> Optional[Dict[str, Any]]:
     if not token:
         return None
     row = _conn().execute(
-        "SELECT u.id, u.email, s.expires_at FROM sessions s"
+        "SELECT u.id, u.kind, u.email, s.expires_at FROM sessions s"
         " JOIN users u ON u.id = s.user_id WHERE s.token = ?",
         (token,),
     ).fetchone()
     if row is None or row["expires_at"] < time.time():
         return None
-    return {"id": row["id"], "email": row["email"]}
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "email": row["email"] if row["kind"] == "email" else "",
+    }
 
 
 def delete_session(token: str) -> None:
@@ -377,44 +462,194 @@ def delete_session(token: str) -> None:
 
 def owns_profile(user_id: str, profile_id: str) -> bool:
     """The single ownership gate. Every per-profile read and write goes through
-    this, so there is one place to get row-level scoping right."""
+    this, so there is one place to get row-level scoping right.
+
+    An archived profile answers False: it is not usable, and treating it as
+    absent here is what keeps every downstream endpoint — log, plans,
+    appointments, rename, PIN — out of it without a check of their own. Restore
+    deliberately does not come through here, or nothing could ever come back."""
     if not user_id or not profile_id:
         return False
     return _conn().execute(
-        "SELECT 1 FROM profiles WHERE id = ? AND user_id = ?", (profile_id, user_id)
+        "SELECT 1 FROM profiles WHERE id = ? AND user_id = ? AND archived_at = 0",
+        (profile_id, user_id)
     ).fetchone() is not None
 
 
-def list_profiles(user_id: str) -> List[Dict[str, Any]]:
+def list_profiles(user_id: str, archived: bool = False) -> List[Dict[str, Any]]:
     # user_id is required, not optional-with-a-default: an unscoped overload is
     # exactly the mistake that let any caller enumerate every family's records.
+    # `archived` defaults to False so every existing caller keeps getting only
+    # the active family — the archive has to be asked for.
     if not user_id:
         return []
     cur = _conn().execute(
-        "SELECT * FROM profiles WHERE user_id = ? ORDER BY created_at ASC, id ASC",
+        "SELECT * FROM profiles WHERE user_id = ? AND archived_at %s 0"
+        " ORDER BY created_at ASC, id ASC" % (">" if archived else "="),
         (user_id,),
     )
-    return [dict(row) for row in cur.fetchall()]
+    return [_public_profile(row) for row in cur.fetchall()]
 
 
-def delete_profile(profile_id: str, user_id: str) -> bool:
-    # No ON DELETE CASCADE on profile_id, so dependent rows go explicitly —
-    # one transaction, so a failure part-way cannot orphan a person's records.
+def count_active_profiles(user_id: str) -> int:
+    return _conn().execute(
+        "SELECT COUNT(*) FROM profiles WHERE user_id = ? AND archived_at = 0",
+        (user_id,),
+    ).fetchone()[0]
+
+
+# ----- profile PIN --------------------------------------------------------
+#
+# Same PBKDF2 as account passwords, same per-row salt, same stored iteration
+# count — one hashing style in this file, not two. The PIN is only ever
+# verified, never returned, and never written anywhere in plaintext.
+#
+# ponytail: a 4-6 digit PIN is a 10k-1M keyspace, so PBKDF2 buys minutes to
+# hours against someone holding a stolen copy of health.db, not years. That is
+# the honest ceiling of a numeric PIN and it is the right trade for the actual
+# threat here — a shared family phone, not a forensic attacker. Online guessing
+# is the thing worth stopping, and that is capped by the rate limiter on
+# /api/profile/unlock. If this ever needs to resist an offline attack, the
+# upgrade is a passphrase, not more iterations.
+
+
+def profile_pin_set(profile_id: str, user_id: str) -> bool:
+    """Cheap column read — safe to call on every request, unlike verification."""
+    if not profile_id or not user_id:
+        return False
+    row = _conn().execute(
+        "SELECT pin_hash FROM profiles WHERE id = ? AND user_id = ?",
+        (profile_id, user_id),
+    ).fetchone()
+    return bool(row and row["pin_hash"])
+
+
+def set_profile_pin(profile_id: str, user_id: str, pin: str) -> bool:
+    """Set a PIN, or remove it when `pin` is empty.
+
+    Returns False if the caller does not own the profile, or if they tried to
+    lock their own 'self' record: the person holding the device must never be
+    able to lock themselves out of their own health log, and there is no cloud
+    recovery to rescue them if they do.
+    """
+    conn = _conn()
+    row = conn.execute(
+        "SELECT relation FROM profiles WHERE id = ? AND user_id = ?",
+        (profile_id, user_id),
+    ).fetchone()
+    if row is None:
+        return False
+    if not pin:
+        conn.execute(
+            "UPDATE profiles SET pin_salt = x'', pin_hash = x'', pin_iters = 0"
+            " WHERE id = ? AND user_id = ?", (profile_id, user_id))
+        conn.commit()
+        return True
+    if row["relation"] == DEFAULT_RELATION:
+        return False
+    salt = secrets.token_bytes(16)
+    conn.execute(
+        "UPDATE profiles SET pin_salt = ?, pin_hash = ?, pin_iters = ?"
+        " WHERE id = ? AND user_id = ?",
+        (salt, _hash_password(pin, salt, _PBKDF2_ITERS), _PBKDF2_ITERS,
+         profile_id, user_id),
+    )
+    conn.commit()
+    return True
+
+
+def verify_profile_pin(profile_id: str, user_id: str, pin: str) -> bool:
+    """Constant-time compare, like verify_user. A profile with no PIN verifies
+    False rather than True — 'unlocked' is decided by profile_pin_set(), and an
+    empty hash matching an empty guess here would be a hole, not a shortcut."""
+    row = _conn().execute(
+        "SELECT pin_salt, pin_hash, pin_iters FROM profiles WHERE id = ? AND user_id = ?",
+        (profile_id, user_id),
+    ).fetchone()
+    if row is None or not row["pin_hash"]:
+        return False
+    return hmac.compare_digest(
+        _hash_password(pin, row["pin_salt"], row["pin_iters"]), row["pin_hash"])
+
+
+def archive_profile(profile_id: str, user_id: str) -> bool:
+    """Remove a family member from the app without destroying their records.
+
+    This replaced a hard DELETE that also dropped their entries, plans and
+    appointments. On a family health app that delete was one mistap away from
+    permanently losing a parent's symptom history, with no undo and no backup
+    newer than the morning's snapshot. Archiving keeps every row exactly where
+    it is — same profile id, so nothing dependent has to move and nothing can
+    be orphaned — and simply stops the profile being an active one.
+
+    Refuses the last active profile. That rule used to live only in the
+    browser, which meant anything talking to the API directly could empty the
+    family and leave every later request sending a blank profile_id.
+    """
     profile_id = (profile_id or "").strip()
     if not profile_id or not user_id:
         return False
     conn = _conn()
     with conn:
-        # Ownership is part of the DELETE, not a check before it: a separate
-        # read-then-delete could race a profile changing hands between them.
+        # Both conditions are part of the UPDATE rather than a read before it,
+        # so two concurrent archives cannot each see two active profiles and
+        # both proceed.
         cur = conn.execute(
-            "DELETE FROM profiles WHERE id = ? AND user_id = ?", (profile_id, user_id))
+            "UPDATE profiles SET archived_at = ?"
+            " WHERE id = ? AND user_id = ? AND archived_at = 0"
+            "   AND (SELECT COUNT(*) FROM profiles"
+            "        WHERE user_id = ? AND archived_at = 0) > 1",
+            (time.time(), profile_id, user_id, user_id),
+        )
+    return cur.rowcount > 0
+
+
+def purge_profile(profile_id: str, user_id: str) -> bool:
+    """Permanently delete an ARCHIVED profile and everything attached to it.
+
+    The only path in this module that destroys a family's records, so the
+    guard is part of the DELETE rather than a check a caller could forget:
+    `archived_at > 0` means an active profile cannot be purged even if some
+    future endpoint passes its id. Archiving stays the only thing "Remove
+    Profile" does; this is a second, deliberate step taken from the archive.
+
+    Dependent rows go explicitly — there is still no ON DELETE CASCADE on
+    profile_id — inside one transaction, so a failure part-way cannot leave a
+    person's entries orphaned under an id nothing points at any more.
+    """
+    profile_id = (profile_id or "").strip()
+    if not profile_id or not user_id:
+        return False
+    conn = _conn()
+    with conn:
+        cur = conn.execute(
+            "DELETE FROM profiles WHERE id = ? AND user_id = ? AND archived_at > 0",
+            (profile_id, user_id),
+        )
         if cur.rowcount == 0:
             return False
         conn.execute("DELETE FROM entries WHERE profile_id = ?", (profile_id,))
         conn.execute("DELETE FROM appointments WHERE profile_id = ?", (profile_id,))
         conn.execute("DELETE FROM plans WHERE profile_id = ?", (profile_id,))
     return True
+
+
+def restore_profile(profile_id: str, user_id: str) -> bool:
+    """Bring an archived member back. Their PIN, logs, plans and appointments
+    are still attached — nothing was ever moved, so there is nothing to rebuild.
+    Deliberately does not go through owns_profile(), which treats archived
+    profiles as absent."""
+    profile_id = (profile_id or "").strip()
+    if not profile_id or not user_id:
+        return False
+    conn = _conn()
+    with conn:
+        cur = conn.execute(
+            "UPDATE profiles SET archived_at = 0"
+            " WHERE id = ? AND user_id = ? AND archived_at > 0",
+            (profile_id, user_id),
+        )
+    return cur.rowcount > 0
 
 
 # ----- health log ---------------------------------------------------------

@@ -19,7 +19,7 @@ rather than rendering blank. That per-key fallback is the reason a partial pack
 is safe to register.
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 LANGUAGES: List[Dict[str, Any]] = [
     {"code": "en-IN", "name": "English",   "native": "English",   "rtl": False, "voice": "en-US-AriaNeural"},
@@ -222,6 +222,51 @@ _EN = {
     "log_no_profile": "Sign in and add a profile to keep a health log.",
     "appt_no_profile": "Sign in and add a profile to book and track visits.",
     "list_unavailable": "Could not load this just now. Try again in a moment.",
+    "no_slots": "No open slots in the next two weeks.",
+
+    # Simple mode. The button shows the short word; the title and aria-label
+    # carry the longer phrase, so both need their own key.
+    "simple_toggle": "Simple",
+    "simple_mode": "Simple mode",
+    "simple_on": "Simple mode on",
+    "simple_off": "Simple mode off",
+    "simple_tip": "Tip: tap “Simple” for larger buttons and less text.",
+
+    # Profile switching, editing and deletion.
+    "profile_switched": "Switched to {name}",
+    "profile_deleted": "Deleted {name}",
+    "profile_none_selected": "No profile selected.",
+    "profile_cancelled": "Cancelled",
+    "profile_fill_first": "Fill in the details, then Save.",
+    "profile_need_name": "Enter a name for the new family member.",
+    "profile_setup_first": "Set up your profile in the Log tab first.",
+    "unsaved_switch": "You have unsaved edits in the profile form. Switch anyway?",
+    "unsaved_new": "You have unsaved edits in the profile form. Start a new member anyway?",
+
+    # Splash / sign-in chrome. {app} resolves to the brand word in the reader's
+    # script, so these never pin the English product name into another language.
+    "login_google": "Continue with Google",
+    "login_apple": "Continue with Apple",
+    "login_rapsie": "Continue with Rapsie",
+    "login_email": "Continue with Email",
+    "login_submit": "Sign in",
+    "login_guest": "Continue as guest (demo)",
+    "login_privacy": "Health data stays on this device in v1.",
+    "sign_out": "Sign out",
+    "signed_out": "Signed out",
+    "session_expired": "Session expired — please sign in again.",
+    "needs_account": "Saving this needs an account. Sign in from the top right — "
+                     "everything else works as a guest.",
+    "guest_mode": "Browsing as guest — sign in to save profiles and your health log.",
+    "signin_to_add": "Sign in to add a family member.",
+    "adopted_profiles": "Adopted {count} existing profile(s) into this account.",
+    "welcome_title": "Welcome to {app}",
+    "welcome_blurb": "{app} explains symptoms, flags what needs a doctor, and helps you "
+                     "prepare. It does not diagnose and does not replace medical care.",
+
+    # Misc toasts that were previously English literals.
+    "protocols_picked": "Picked {count} for you.",
+    "image_too_large": "Image too large (max 5 MB).",
 }
 
 # The generated plan carries its own English disclaimer from fitness.py. This
@@ -346,6 +391,45 @@ _HI = {
     "log_no_profile": "स्वास्थ्य लॉग रखने के लिए साइन इन करें और प्रोफ़ाइल जोड़ें।",
     "appt_no_profile": "मुलाक़ात बुक करने और देखने के लिए साइन इन करें और प्रोफ़ाइल जोड़ें।",
     "list_unavailable": "अभी यह लोड नहीं हो सका। थोड़ी देर बाद कोशिश करें।",
+    "no_slots": "अगले दो हफ़्तों में कोई समय उपलब्ध नहीं है।",
+
+    "simple_toggle": "सरल",
+    "simple_mode": "सरल मोड",
+    "simple_on": "सरल मोड चालू",
+    "simple_off": "सरल मोड बंद",
+    "simple_tip": "सुझाव: बड़े बटन और कम पाठ के लिए “सरल” दबाएँ।",
+
+    "profile_switched": "अब देख रहे हैं: {name}",
+    "profile_deleted": "{name} हटा दिया गया",
+    "profile_none_selected": "कोई प्रोफ़ाइल चुनी नहीं गई।",
+    "profile_cancelled": "रद्द किया गया",
+    "profile_fill_first": "जानकारी भरें, फिर सेव करें।",
+    "profile_need_name": "नए सदस्य का नाम भरें।",
+    "profile_setup_first": "पहले लॉग टैब में अपनी प्रोफ़ाइल बनाएँ।",
+    "unsaved_switch": "प्रोफ़ाइल फ़ॉर्म में सहेजे बिना बदलाव हैं। फिर भी बदलें?",
+    "unsaved_new": "प्रोफ़ाइल फ़ॉर्म में सहेजे बिना बदलाव हैं। फिर भी नया सदस्य शुरू करें?",
+
+    "login_google": "Google से जारी रखें",
+    "login_apple": "Apple से जारी रखें",
+    "login_rapsie": "Rapsie से जारी रखें",
+    "login_email": "ईमेल से जारी रखें",
+    "login_submit": "साइन इन करें",
+    "login_guest": "मेहमान के रूप में जारी रखें (डेमो)",
+    "login_privacy": "v1 में स्वास्थ्य डेटा इसी डिवाइस पर रहता है।",
+    "sign_out": "साइन आउट",
+    "signed_out": "साइन आउट हो गए",
+    "session_expired": "सत्र समाप्त हो गया — कृपया फिर से साइन इन करें।",
+    "needs_account": "इसे सहेजने के लिए खाता चाहिए। ऊपर दाईं ओर से साइन इन करें — "
+                     "बाकी सब कुछ मेहमान के रूप में भी चलता है।",
+    "guest_mode": "मेहमान के रूप में देख रहे हैं — प्रोफ़ाइल और स्वास्थ्य लॉग सहेजने के लिए साइन इन करें।",
+    "signin_to_add": "परिवार का सदस्य जोड़ने के लिए साइन इन करें।",
+    "adopted_profiles": "{count} मौजूदा प्रोफ़ाइल इस खाते में जोड़ी गईं।",
+    "welcome_title": "{app} में आपका स्वागत है",
+    "welcome_blurb": "{app} लक्षण समझाता है, बताता है कि कब डॉक्टर की ज़रूरत है, और तैयारी में मदद करता है। "
+                     "यह रोग की पहचान नहीं करता और चिकित्सा देखभाल का विकल्प नहीं है।",
+
+    "protocols_picked": "आपके लिए {count} चुने गए।",
+    "image_too_large": "तस्वीर बहुत बड़ी है (अधिकतम 5 MB)।",
 }
 
 _BN = {
@@ -460,7 +544,352 @@ _BN = {
     "log_no_profile": "স্বাস্থ্য লগ রাখতে সাইন ইন করুন এবং একটি প্রোফাইল যোগ করুন।",
     "appt_no_profile": "ভিজিট বুক ও ট্র্যাক করতে সাইন ইন করুন এবং একটি প্রোফাইল যোগ করুন।",
     "list_unavailable": "এখন এটি লোড করা গেল না। কিছুক্ষণ পরে চেষ্টা করুন।",
+    "no_slots": "আগামী দুই সপ্তাহে কোনো সময় খালি নেই।",
+
+    "simple_toggle": "সহজ",
+    "simple_mode": "সহজ মোড",
+    "simple_on": "সহজ মোড চালু",
+    "simple_off": "সহজ মোড বন্ধ",
+    "simple_tip": "পরামর্শ: বড় বোতাম আর কম লেখার জন্য “সহজ” চাপুন।",
+
+    # "{name}-এ" would attach a case suffix to a substituted name; a colon keeps
+    # it grammatical whatever the name turns out to be.
+    "profile_switched": "এখন দেখছেন: {name}",
+    "profile_deleted": "{name} মুছে ফেলা হয়েছে",
+    "profile_none_selected": "কোনো প্রোফাইল বাছাই করা হয়নি।",
+    "profile_cancelled": "বাতিল করা হয়েছে",
+    "profile_fill_first": "তথ্যগুলি পূরণ করুন, তারপর সেভ করুন।",
+    "profile_need_name": "নতুন সদস্যের নাম লিখুন।",
+    "profile_setup_first": "আগে লগ ট্যাবে আপনার প্রোফাইল তৈরি করুন।",
+    "unsaved_switch": "প্রোফাইল ফর্মে সেভ না করা পরিবর্তন আছে। তবুও পাল্টাবেন?",
+    "unsaved_new": "প্রোফাইল ফর্মে সেভ না করা পরিবর্তন আছে। তবুও নতুন সদস্য শুরু করবেন?",
+
+    "login_google": "Google দিয়ে চালিয়ে যান",
+    "login_apple": "Apple দিয়ে চালিয়ে যান",
+    "login_rapsie": "Rapsie দিয়ে চালিয়ে যান",
+    "login_email": "ইমেল দিয়ে চালিয়ে যান",
+    "login_submit": "সাইন ইন করুন",
+    "login_guest": "অতিথি হিসেবে চালিয়ে যান (ডেমো)",
+    "login_privacy": "v1-এ স্বাস্থ্য তথ্য এই ডিভাইসেই থাকে।",
+    "sign_out": "সাইন আউট",
+    "signed_out": "সাইন আউট হয়ে গেছে",
+    "session_expired": "সেশন শেষ হয়ে গেছে — অনুগ্রহ করে আবার সাইন ইন করুন।",
+    "needs_account": "এটি সেভ করতে একটি অ্যাকাউন্ট লাগবে। উপরে ডান দিক থেকে সাইন ইন করুন — "
+                     "বাকি সবকিছু অতিথি হিসেবেও চলে।",
+    "guest_mode": "অতিথি হিসেবে দেখছেন — প্রোফাইল ও স্বাস্থ্য লগ সেভ করতে সাইন ইন করুন।",
+    "signin_to_add": "পরিবারের সদস্য যোগ করতে সাইন ইন করুন।",
+    "adopted_profiles": "{count}টি বিদ্যমান প্রোফাইল এই অ্যাকাউন্টে যোগ করা হয়েছে।",
+    # The suffix rides on "অ্যাপ", never on {app}: the brand word is Bengali here
+    # ("স্বাস্থ্য") and "স্বাস্থ্য-এ" would be the wrong form for a native word.
+    "welcome_title": "{app} অ্যাপে স্বাগতম",
+    "welcome_blurb": "{app} উপসর্গ বুঝিয়ে দেয়, কখন ডাক্তার দরকার তা জানায়, এবং প্রস্তুত হতে সাহায্য করে। "
+                     "এটি রোগ নির্ণয় করে না এবং চিকিৎসার বিকল্প নয়।",
+
+    "protocols_picked": "আপনার জন্য {count}টি বাছাই করা হয়েছে।",
+    "image_too_large": "ছবিটি খুব বড় (সর্বোচ্চ 5 MB)।",
 }
+
+# --- PIN lock and archive / restore ----------------------------------------
+# One row per key, three languages side by side. Written this way on purpose:
+# these strings arrived after the three packs above were already long, and a
+# missing translation appended to the bottom of a 150-line dict is invisible in
+# review. Here a gap is a short tuple, and parity cannot drift because every row
+# fills all three packs at once.
+#
+# Placeholders. {name} is a person's name the user typed, so no translation
+# glues a case ending onto it: Hindi uses a free-standing postposition (का, को)
+# and Bengali an appositive dash. Bengali's genitive would otherwise have to
+# choose between -র and -এর, which depends on whether the name ends in a vowel —
+# unknowable here, and wrong half the time. English keeps its possessive, which
+# is safe for any name.
+#
+# Digits follow each pack's existing habit: ASCII in Hindi ("अधिकतम 3"), Bengali
+# numerals in Bengali ("সর্বোচ্চ ৩"). "PIN" stays Latin in all three — it is what
+# is printed on every ATM and phone lock screen these users already have.
+_PIN_ARCHIVE_STRINGS: Dict[str, Tuple[str, str, str]] = {
+    # key: (en-IN, hi-IN, bn-IN)
+
+    # -- PIN: settings block --
+    "pin_heading": (
+        "Profile PIN",
+        "प्रोफ़ाइल PIN",
+        "প্রোফাইল PIN",
+    ),
+    "pin_set_btn": ("Set PIN", "PIN सेट करें", "PIN দিন"),
+    "pin_change_btn": ("Change PIN", "PIN बदलें", "PIN বদলান"),
+    "pin_remove_btn": ("Remove PIN", "PIN हटाएँ", "PIN সরান"),
+    "pin_on": (
+        "{name}'s log, plans and appointments ask for a PIN each session.",
+        "{name}: हर बार साइन इन करने पर लॉग, प्लान और अपॉइंटमेंट खोलने के लिए PIN पूछा जाएगा।",
+        "{name}: প্রতিবার সাইন ইন করার পর লগ, পরিকল্পনা ও অ্যাপয়েন্টমেন্ট খুলতে PIN লাগবে।",
+    ),
+    "pin_off": (
+        "No PIN. This member's record opens without one.",
+        "कोई PIN नहीं। इस सदस्य का रिकॉर्ड बिना PIN के खुलता है।",
+        "কোনও PIN নেই। এই সদস্যের রেকর্ড PIN ছাড়াই খোলে।",
+    ),
+    "pin_fineprint": (
+        "Hashed and stored on this device only. Emergency numbers and trusted "
+        "contacts are never locked.",
+        "PIN सिर्फ़ इसी डिवाइस पर, हैश करके रखा जाता है। आपातकालीन नंबर और भरोसेमंद "
+        "संपर्क कभी लॉक नहीं होते।",
+        "PIN শুধু এই ডিভাইসেই, হ্যাশ করে রাখা হয়। জরুরি নম্বর ও বিশ্বস্ত যোগাযোগ কখনও "
+        "লক হয় না।",
+    ),
+
+    # -- PIN: dialog --
+    "pin_unlock_title": ("Enter PIN", "PIN डालें", "PIN দিন"),
+    "pin_set_title": ("Set a PIN", "PIN सेट करें", "PIN দিন"),
+    "pin_change_title": ("Change PIN", "PIN बदलें", "PIN বদলান"),
+    "pin_remove_title": ("Remove PIN", "PIN हटाएँ", "PIN সরান"),
+    "pin_unlock_btn": ("Unlock", "खोलें", "খুলুন"),
+    "pin_unlock_who": (
+        "{name}'s record is locked.",
+        "{name} का रिकॉर्ड लॉक है।",
+        "{name} — এই রেকর্ড লক করা আছে।",
+    ),
+    "this_profile": ("this profile", "यह प्रोफ़ाइल", "এই প্রোফাইল"),
+    "pin_current": ("PIN", "PIN", "PIN"),
+    "pin_new": (
+        "New PIN (4–6 digits)",
+        "नया PIN (4–6 अंक)",
+        "নতুন PIN (৪–৬ সংখ্যা)",
+    ),
+    "pin_no_recovery": (
+        "There is no PIN recovery. If it is forgotten, the member's record can "
+        "only be removed by deleting the profile.",
+        "PIN वापस पाने का कोई तरीका नहीं है। भूल जाने पर सदस्य का रिकॉर्ड सिर्फ़ "
+        "प्रोफ़ाइल हटाकर ही निकाला जा सकता है।",
+        "PIN ফিরে পাওয়ার কোনও উপায় নেই। ভুলে গেলে সদস্যের রেকর্ড শুধু প্রোফাইল "
+        "মুছে ফেলেই সরানো যাবে।",
+    ),
+
+    # -- PIN: outcomes. The wrong-PIN line is the one a user actually meets, so
+    #    it stays plain and blameless in all three.
+    "pin_need": ("Enter the PIN.", "PIN डालें।", "PIN দিন।"),
+    "pin_format": (
+        "PIN must be 4 to 6 digits.",
+        "PIN 4 से 6 अंकों का होना चाहिए।",
+        "PIN ৪ থেকে ৬ সংখ্যার হতে হবে।",
+    ),
+    "pin_wrong": (
+        "That PIN is not correct.",
+        "यह PIN सही नहीं है।",
+        "এই PIN সঠিক নয়।",
+    ),
+    "pin_self_blocked": (
+        "Your own profile cannot be locked.",
+        "अपनी ही प्रोफ़ाइल पर PIN नहीं लगाया जा सकता।",
+        "নিজের প্রোফাইলে PIN দেওয়া যায় না।",
+    ),
+    "pin_too_many": (
+        "Too many tries. Wait a moment, then try again.",
+        "बहुत बार कोशिश हुई। थोड़ी देर रुककर फिर कोशिश करें।",
+        "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।",
+    ),
+    "pin_saved": ("PIN saved", "PIN सेव हो गया", "PIN সংরক্ষিত হয়েছে"),
+    "pin_removed": ("PIN removed", "PIN हटा दिया गया", "PIN সরানো হয়েছে"),
+
+    # -- Archive / restore --
+    "archive_heading": (
+        "Archived members",
+        "संग्रहित सदस्य",
+        "সংরক্ষিত সদস্য",
+    ),
+    "archive_fineprint": (
+        "Their logs, plans, appointments and PIN are kept. Restore brings the "
+        "member back exactly as they were.",
+        "उनके लॉग, प्लान, अपॉइंटमेंट और PIN सुरक्षित रहते हैं। वापस लाने पर सदस्य "
+        "पहले जैसा ही मिलता है।",
+        "তাঁদের লগ, পরিকল্পনা, অ্যাপয়েন্টমেন্ট ও PIN রাখা থাকে। ফিরিয়ে আনলে সদস্য "
+        "আগের মতোই ফিরে আসেন।",
+    ),
+    "restore": ("Restore", "वापस लाएँ", "ফিরিয়ে আনুন"),
+    "archive_profile_btn": (
+        "Remove Profile",
+        "प्रोफ़ाइल हटाएँ",
+        "প্রোফাইল সরান",
+    ),
+    "archive_confirm_title": (
+        "Remove this profile?",
+        "यह प्रोफ़ाइल हटाएँ?",
+        "এই প্রোফাইল সরাবেন?",
+    ),
+    # Says what actually happens now that removal archives rather than deletes.
+    "archive_confirm_body": (
+        "They leave the profile switcher. Their logs, plans, appointments and "
+        "PIN are kept, and you can restore them from profile settings.",
+        "वे प्रोफ़ाइल सूची से हट जाएँगे। उनके लॉग, प्लान, अपॉइंटमेंट और PIN सुरक्षित "
+        "रहते हैं, और आप उन्हें प्रोफ़ाइल सेटिंग्स से वापस ला सकते हैं।",
+        "তাঁরা প্রোফাইল তালিকা থেকে সরে যাবেন। তাঁদের লগ, পরিকল্পনা, অ্যাপয়েন্টমেন্ট "
+        "ও PIN রাখা থাকে, এবং প্রোফাইল সেটিংস থেকে ফিরিয়ে আনতে পারবেন।",
+    ),
+    "archive_confirm_yes": ("Yes, remove", "हाँ, हटाएँ", "হ্যাঁ, সরান"),
+    "archive_last_error": (
+        "You cannot remove the only profile. Add another one first.",
+        "आप इकलौती प्रोफ़ाइल नहीं हटा सकते। पहले कोई और जोड़ें।",
+        "একমাত্র প্রোফাইল সরানো যায় না। আগে আরেকটি যোগ করুন।",
+    ),
+    "profile_archived": (
+        "Archived {name} — restore from profile settings",
+        "{name} को संग्रह में भेजा — प्रोफ़ाइल सेटिंग्स से वापस लाएँ",
+        "{name} সংরক্ষণে সরানো হয়েছে — প্রোফাইল সেটিংস থেকে ফিরিয়ে আনুন",
+    ),
+    "profile_restored": (
+        "Restored {name}",
+        "{name} को वापस लाया गया",
+        "{name} ফিরিয়ে আনা হয়েছে",
+    ),
+
+    # -- Permanent delete. Reachable only from an archived row, and the only
+    #    copy in the app that promises something cannot be undone — so it says
+    #    exactly what is destroyed rather than softening it.
+    "purge_btn": (
+        "Delete permanently",
+        "हमेशा के लिए हटाएँ",
+        "স্থায়ীভাবে মুছুন",
+    ),
+    "purge_confirm_title": (
+        "Delete permanently?",
+        "हमेशा के लिए हटाएँ?",
+        "স্থায়ীভাবে মুছবেন?",
+    ),
+    "purge_confirm_body": (
+        "This erases their health log, plans and appointment requests for good. "
+        "It cannot be undone.",
+        "इससे उनका रिकॉर्ड, प्लान और अपॉइंटमेंट अनुरोध हमेशा के लिए मिट जाएँगे। "
+        "इसे वापस नहीं लाया जा सकता।",
+        "এতে তাঁদের লগ, পরিকল্পনা ও অ্যাপয়েন্টমেন্টের অনুরোধ চিরতরে মুছে যাবে। "
+        "এটি আর ফেরানো যাবে না।",
+    ),
+    "purge_confirm_yes": (
+        "Yes, delete permanently",
+        "हाँ, हमेशा के लिए हटाएँ",
+        "হ্যাঁ, স্থায়ীভাবে মুছুন",
+    ),
+    "profile_purged": (
+        "Deleted {name} permanently",
+        "{name} को हमेशा के लिए हटा दिया गया",
+        "{name} স্থায়ীভাবে মুছে ফেলা হয়েছে",
+    ),
+}
+
+# --- Care states and the sign-in gate ---------------------------------------
+# Same three-column table as above, and the same reason for it. These keys were
+# all being read with t("key", "English fallback") but had no entry in any pack,
+# so every language rendered the inline English — the Care empty state and the
+# whole sign-in gate were untranslated in Hindi and Bengali.
+#
+# The Care states are the ones a user hits when something is already wrong (no
+# results, no network, server down), so the copy stays plain and tells them what
+# to do next rather than naming the failure.
+_CARE_LOGIN_STRINGS: Dict[str, Tuple[str, str, str]] = {
+    # key: (en-IN, hi-IN, bn-IN)
+
+    # -- Care: search controls --
+    "care_search": ("Find care", "इलाज खोजें", "চিকিৎসা খুঁজুন"),
+    "care_searching": ("Searching…", "खोज रहे हैं…", "খোঁজা হচ্ছে…"),
+    "care_clear_filters": ("Clear filters", "फ़िल्टर हटाएँ", "ফিল্টার মুছুন"),
+    "retry": ("Try again", "फिर कोशिश करें", "আবার চেষ্টা করুন"),
+
+    # -- Care: result labels --
+    "care_clinic": ("Clinic", "क्लिनिक", "ক্লিনিক"),
+    "care_specialist": ("Specialist", "विशेषज्ञ", "বিশেষজ্ঞ"),
+    "care_sample": ("Sample listing", "नमूना सूची", "নমুনা তালিকা"),
+    "care_location_unavailable": (
+        "Location not listed",
+        "पता उपलब्ध नहीं",
+        "ঠিকানা দেওয়া নেই",
+    ),
+    "care_request_time": ("Request a time", "समय माँगें", "সময় চান"),
+    # Concatenated with the place name in app.js, so the trailing ": " is part
+    # of the string and must survive translation in all three.
+    "care_map_title": ("Map: ", "मानचित्र: ", "মানচিত্র: "),
+
+    # -- Care: empty / offline / error states --
+    "care_empty_title": (
+        "No matching care options",
+        "कोई मेल खाता विकल्प नहीं मिला",
+        "মিলে যায় এমন কিছু পাওয়া যায়নি",
+    ),
+    "care_empty_body": (
+        "Try a different specialty, city, or visit type.",
+        "दूसरा विशेषज्ञ, शहर या मिलने का तरीक़ा चुनकर देखें।",
+        "অন্য বিশেষজ্ঞ, শহর বা দেখা করার ধরন বেছে দেখুন।",
+    ),
+    "offline_care_title": (
+        "Care search is unavailable offline",
+        "ऑफ़लाइन में इलाज नहीं खोजा जा सकता",
+        "অফলাইনে চিকিৎসা খোঁজা যায় না",
+    ),
+    "care_error_title": (
+        "Care search is unavailable right now",
+        "अभी इलाज नहीं खोजा जा सकता",
+        "এখন চিকিৎসা খোঁজা যাচ্ছে না",
+    ),
+    "care_error_body": (
+        "We could not load care options. Please try again in a moment.",
+        "विकल्प लोड नहीं हो सके। थोड़ी देर बाद फिर कोशिश करें।",
+        "বিকল্পগুলি আনা যায়নি। একটু পরে আবার চেষ্টা করুন।",
+    ),
+
+    # -- Sign-in gate --
+    "login_continue": ("Continue", "आगे बढ़ें", "এগিয়ে যান"),
+    "login_working": ("Continuing…", "आगे बढ़ रहे हैं…", "এগোনো হচ্ছে…"),
+    "login_need_email": (
+        "Enter an email address.",
+        "ईमेल पता डालें।",
+        "ইমেল ঠিকানা দিন।",
+    ),
+    "login_password_length": (
+        "Password must be at least 8 characters.",
+        "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
+        "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে।",
+    ),
+    "login_failed": ("Could not sign in.", "साइन इन नहीं हो सका।", "সাইন ইন করা যায়নি।"),
+    "login_unavailable": (
+        "Could not reach the server.",
+        "सर्वर तक नहीं पहुँच सके।",
+        "সার্ভারে পৌঁছনো যায়নি।",
+    ),
+    "login_form_hint": (
+        "New email? We’ll create a local account. Existing account? "
+        "We’ll sign you in.",
+        "नया ईमेल? हम इसी डिवाइस पर खाता बना देंगे। पहले से खाता है? हम साइन इन कर देंगे।",
+        "নতুন ইমেল? আমরা এই ডিভাইসেই অ্যাকাউন্ট বানিয়ে দেব। আগে থেকে অ্যাকাউন্ট আছে? "
+        "সাইন ইন করিয়ে দেব।",
+    ),
+    "login_email_ph": ("Email", "ईमेल", "ইমেল"),
+    "login_password_ph": (
+        "Password (8+ characters)",
+        "पासवर्ड (8+ अक्षर)",
+        "পাসওয়ার্ড (৮+ অক্ষর)",
+    ),
+    "signed_in": ("Signed in", "साइन इन हो गए", "সাইন ইন হয়েছে"),
+
+    # -- Guest session --
+    "guest_started": (
+        "Guest session started",
+        "मेहमान सत्र शुरू हुआ",
+        "অতিথি সেশন শুরু হয়েছে",
+    ),
+    "guest_unavailable": (
+        "Could not start a guest session. Please try again.",
+        "मेहमान सत्र शुरू नहीं हो सका। फिर कोशिश करें।",
+        "অতিথি সেশন শুরু করা যায়নি। আবার চেষ্টা করুন।",
+    ),
+}
+
+for _key, (_en_s, _hi_s, _bn_s) in _PIN_ARCHIVE_STRINGS.items():
+    _EN[_key] = _en_s
+    _HI[_key] = _hi_s
+    _BN[_key] = _bn_s
+
+for _key, (_en_s, _hi_s, _bn_s) in _CARE_LOGIN_STRINGS.items():
+    _EN[_key] = _en_s
+    _HI[_key] = _hi_s
+    _BN[_key] = _bn_s
+
 
 # --- Generated packs -------------------------------------------------------
 # Produced by per-language translator agents against _EN as the schema, then
@@ -1592,3 +2021,373 @@ def catalog() -> Dict[str, Any]:
         "app_name": APP_NAME,
         "localized_brands": sorted(BRAND_NAMES.keys()),
     }
+
+
+# --- Move plan content ------------------------------------------------------
+# Exercise names, doses, cues, coaching rules and personalised notes for the
+# generated Move plan. These are *content*, not interface chrome, so they live
+# apart from UI_STRINGS and are looked up by a stable key rather than swept out
+# of the DOM by [data-i18n].
+#
+# There is deliberately no "en-IN" pack. fitness.py holds the English source
+# text inline and passes it as the fallback argument, so English exists in
+# exactly one place and can never drift from its own translations. A language
+# with no pack, or a key a pack has not reached yet, renders the English source.
+#
+# Exercise keys are "ex.<stable id>.<name|dose|cue>". The ids are frozen —
+# fitness.py may reword the English of an exercise, but renaming its id orphans
+# every translation of it.
+#
+# Doses keep ASCII digits on purpose: "3 x 10" reads the same to a Hindi and a
+# Bengali speaker, and the rest of the app already renders counts in ASCII. Only
+# the units and connecting words are translated. Nothing here adds a claim the
+# English does not make — the medical caution in a cue is carried over intact,
+# never softened and never extended.
+
+_PLAN_HI: Dict[str, str] = {
+    # push
+    "ex.wall_pushup.name": "दीवार पुश-अप",
+    "ex.wall_pushup.dose": "3 × 10",
+    "ex.wall_pushup.cue": "हाथ छाती की ऊँचाई पर, शरीर एक सीध में, कोहनियाँ लगभग 45° पर शरीर के पास।",
+    "ex.incline_pushup.name": "झुका हुआ पुश-अप (हाथ मेज़ या बिस्तर पर)",
+    "ex.incline_pushup.dose": "3 × 8",
+    "ex.incline_pushup.cue": "सतह जितनी नीची, उतना कठिन। पसलियाँ नीचे रखें, कमर झुकने न दें।",
+    "ex.pushup.name": "पुश-अप",
+    "ex.pushup.dose": "4 × 8",
+    "ex.pushup.cue": "पूरी रेंज या बिलकुल नहीं। फ़ॉर्म बिगड़ने से दो रेप पहले सेट रोक दें।",
+    "ex.band_overhead_press.name": "बैंड ओवरहेड प्रेस",
+    "ex.band_overhead_press.dose": "3 × 12",
+    "ex.band_overhead_press.cue": "बैंड पर खड़े हों, सीधे ऊपर दबाएँ, कमर को पीछे की ओर न मोड़ें।",
+    "ex.db_floor_press.name": "डम्बल फ़्लोर प्रेस",
+    "ex.db_floor_press.dose": "3 × 10",
+    "ex.db_floor_press.cue": "कोहनियाँ ज़मीन पर रुकती हैं। कंधे के लिए बेंच प्रेस से ज़्यादा सुरक्षित।",
+
+    # pull
+    "ex.band_row.name": "बैंड रो",
+    "ex.band_row.dose": "3 × 12",
+    "ex.band_row.cue": "पसलियों तक खींचें, कंधे की हड्डियाँ दबाएँ, कंधे ऊपर न उठाएँ।",
+    "ex.towel_row.name": "तौलिया रो (दरवाज़े के सहारे)",
+    "ex.towel_row.dose": "3 × 12",
+    "ex.towel_row.cue": "मज़बूत हैंडल पर तौलिया लपेटें, पीछे झुकें, और खुद को ऊपर खींचें।",
+    "ex.prone_ytw.name": "पेट के बल Y-T-W रेज़",
+    "ex.prone_ytw.dose": "2 × 8 प्रत्येक",
+    "ex.prone_ytw.cue": "पेट के बल लेटें, बाँहें कुछ ही सेंटीमीटर उठाएँ। यह डेस्क पोस्चर का सीधा इलाज है।",
+    "ex.db_single_arm_row.name": "डम्बल सिंगल-आर्म रो",
+    "ex.db_single_arm_row.dose": "3 × 10 प्रत्येक हाथ",
+    "ex.db_single_arm_row.cue": "पीठ सीधी, हाथ कुर्सी पर, कोहनी को पसलियों से पीछे तक ले जाएँ।",
+    "ex.inverted_row.name": "इनवर्टेड रो / सहारे वाला पुल-अप",
+    "ex.inverted_row.dose": "4 × 6",
+    "ex.inverted_row.cue": "नीचे आते समय धीरे — ताक़त उसी आधे हिस्से में बनती है।",
+
+    # squat
+    "ex.sit_to_stand.name": "कुर्सी से उठना-बैठना",
+    "ex.sit_to_stand.dose": "3 × 10",
+    "ex.sit_to_stand.cue": "कुर्सी को छुएँ, उस पर गिरें नहीं। घुटने पंजों की सीध में रहें।",
+    "ex.bodyweight_squat.name": "बॉडीवेट स्क्वाट",
+    "ex.bodyweight_squat.dose": "3 × 12",
+    "ex.bodyweight_squat.cue": "पैर कंधे जितने चौड़े, छाती ऊपर, उतना ही नीचे जाएँ जितनी स्थिति संभले।",
+    "ex.split_squat.name": "स्प्लिट स्क्वाट (दीवार पकड़कर)",
+    "ex.split_squat.dose": "3 × 8 प्रत्येक पैर",
+    "ex.split_squat.cue": "पीछे वाला घुटना सीधा नीचे जाए। संतुलन बनने तक दीवार पकड़े रहें।",
+    "ex.goblet_squat.name": "गॉब्लेट स्क्वाट",
+    "ex.goblet_squat.dose": "4 × 10",
+    "ex.goblet_squat.cue": "वज़न छाती पर, नीचे पहुँचने पर कोहनियाँ घुटनों के अंदर।",
+
+    # hinge
+    "ex.glute_bridge.name": "ग्लूट ब्रिज",
+    "ex.glute_bridge.dose": "3 × 12",
+    "ex.glute_bridge.cue": "एड़ियों से दबाव दें, ऊपर पहुँचकर दबाएँ, पसलियाँ नीचे रहें।",
+    "ex.hip_hinge_wall.name": "दीवार की ओर हिप हिंज",
+    "ex.hip_hinge_wall.dose": "3 × 10",
+    "ex.hip_hinge_wall.cue": "दीवार से एक फ़ुट दूर खड़े हों, कूल्हे पीछे धकेलकर दीवार छुएँ। पीठ सीधी रहे।",
+    "ex.single_leg_glute_bridge.name": "एक पैर का ग्लूट ब्रिज",
+    "ex.single_leg_glute_bridge.dose": "3 × 8 प्रत्येक पैर",
+    "ex.single_leg_glute_bridge.cue": "कूल्हे पूरे समय बराबर रहें। झुकने लगें तो दोनों पैरों पर लौट जाएँ।",
+    "ex.db_rdl.name": "डम्बल रोमानियन डेडलिफ़्ट",
+    "ex.db_rdl.dose": "3 × 10",
+    "ex.db_rdl.cue": "घुटने हल्के मुड़े, वज़न पैरों के पास, हैमस्ट्रिंग खिंचते ही रुक जाएँ।",
+
+    # core
+    "ex.dead_bug.name": "डेड बग",
+    "ex.dead_bug.dose": "3 × 8 प्रत्येक ओर",
+    "ex.dead_bug.cue": "कमर ज़मीन से चिपकी रहे। ज़्यादा करने से बेहतर है धीरे करना।",
+    "ex.front_plank.name": "फ़्रंट प्लैंक",
+    "ex.front_plank.dose": "3 × 20 सेकंड",
+    "ex.front_plank.cue": "ग्लूट दबाएँ, पसलियाँ अंदर। कूल्हे झुकते ही रोक दें।",
+    "ex.side_plank_knees.name": "साइड प्लैंक (घुटने ज़मीन पर)",
+    "ex.side_plank_knees.dose": "3 × 20 सेकंड प्रत्येक ओर",
+    "ex.side_plank_knees.cue": "कंधे एक सीध में, कूल्हा छत की ओर उठाएँ।",
+    "ex.bird_dog.name": "बर्ड डॉग",
+    "ex.bird_dog.dose": "3 × 8 प्रत्येक ओर",
+    "ex.bird_dog.cue": "विपरीत हाथ और पैर, कूल्हों में कोई घुमाव नहीं। जैसे पीठ पर कप रखा हो।",
+
+    # cardio
+    "ex.brisk_walk.name": "तेज़ चाल",
+    "ex.brisk_walk.dose": "15 मिनट",
+    "ex.brisk_walk.cue": "इतना तेज़ कि बात करने में ज़ोर लगे। हो सके तो बाहर — दिन की रोशनी नींद के लिए अच्छी है।",
+    "ex.stair_intervals.name": "सीढ़ी इंटरवल",
+    "ex.stair_intervals.dose": "6 × (ऊपर + चलकर नीचे)",
+    "ex.stair_intervals.cue": "हॉस्टल या ऑफ़िस की सीढ़ियाँ काफ़ी हैं। नीचे चलकर आएँ, दौड़कर कभी नहीं।",
+    "ex.marching.name": "एक जगह मार्चिंग / हाई नीज़",
+    "ex.marching.dose": "4 × 45 सेकंड",
+    "ex.marching.cue": "छोटे कमरे के लिए। हल्के से उतरें, पंजों पर रहें।",
+    "ex.skipping.name": "रस्सी कूद",
+    "ex.skipping.dose": "6 × 45 सेकंड",
+    "ex.skipping.cue": "छोटी उछाल, काम कलाइयाँ करें, बाँहें नहीं।",
+
+    # mobility
+    "ex.cat_cow.name": "कैट-काउ",
+    "ex.cat_cow.dose": "10 धीमे रेप",
+    "ex.cat_cow.cue": "साँस के साथ चलें। साँस लेते हुए पीठ नीचे, छोड़ते हुए ऊपर।",
+    "ex.thoracic_rotation.name": "थोरैसिक रोटेशन (ओपन बुक)",
+    "ex.thoracic_rotation.dose": "8 प्रत्येक ओर",
+    "ex.thoracic_rotation.cue": "करवट लेटें, घुटने एक के ऊपर एक, ऊपर वाले हाथ को आँखों से देखते रहें।",
+    "ex.hip_flexor_stretch.name": "हिप फ़्लेक्सर स्ट्रेच (आधा घुटना टेककर)",
+    "ex.hip_flexor_stretch.dose": "45 सेकंड प्रत्येक ओर",
+    "ex.hip_flexor_stretch.cue": "पहले पीछे वाला ग्लूट दबाएँ, फिर धीरे आगे झुकें। कमर पीछे न मोड़ें।",
+    "ex.chest_doorway_stretch.name": "दरवाज़े पर छाती का स्ट्रेच",
+    "ex.chest_doorway_stretch.dose": "45 सेकंड प्रत्येक ओर",
+    "ex.chest_doorway_stretch.cue": "बाँह दरवाज़े की चौखट पर, धीरे से आगे कदम बढ़ाएँ। झुके कंधों का सीधा इलाज।",
+    "ex.chin_tuck.name": "गर्दन चिन टक",
+    "ex.chin_tuck.dose": "10 × 5 सेकंड",
+    "ex.chin_tuck.cue": "ठोड़ी सीधे पीछे, नीचे नहीं। खोपड़ी के नीचे खिंचाव महसूस होना चाहिए।",
+    "ex.calf_hamstring_stretch.name": "पिंडली और हैमस्ट्रिंग स्ट्रेच",
+    "ex.calf_hamstring_stretch.dose": "45 सेकंड प्रत्येक ओर",
+    "ex.calf_hamstring_stretch.cue": "हल्का खिंचाव, तेज़ दर्द कभी नहीं। साँस छोड़ते हुए उसमें ढीले पड़ें।",
+
+    # session scaffolding
+    "dose.warmup": "30-45 सेकंड",
+    "day.1": "दिन 1", "day.2": "दिन 2", "day.3": "दिन 3", "day.4": "दिन 4",
+    "day.5": "दिन 5", "day.6": "दिन 6", "day.7": "दिन 7",
+    "pattern.push": "पुश",
+    "pattern.pull": "पुल",
+    "pattern.squat": "स्क्वाट",
+    "pattern.hinge": "हिंज",
+    "pattern.core": "कोर",
+    "pattern.cardio": "कार्डियो",
+    "pattern.mobility": "मोबिलिटी",
+
+    # form + summary labels
+    "goal.energy": "रोज़मर्रा में ज़्यादा ऊर्जा",
+    "goal.strength": "मज़बूत बनना",
+    "goal.posture": "डेस्क पोस्चर ठीक करना",
+    "goal.weight": "वज़न संभालना",
+    "goal.stress": "तनाव कम करना",
+    "level.new": "कभी नियमित नहीं किया",
+    "level.returning": "ब्रेक के बाद लौट रहे हैं",
+    "level.regular": "पहले से नियमित करते हैं",
+    "equip.none": "कुछ नहीं — सिर्फ़ बॉडीवेट",
+    "equip.bands": "रेज़िस्टेंस बैंड",
+    "equip.dumbbells": "घर पर डम्बल",
+    "equip.gym": "पूरा जिम",
+    "limit.knee": "घुटने",
+    "limit.back": "कमर",
+    "limit.shoulder": "कंधे",
+    "limit.wrist": "कलाइयाँ",
+    "limit.foot": "पैर / टखने",
+
+    # rules
+    "rule.form": "फ़ॉर्म बिगड़ने से दो रेप पहले सेट रोक दें। वही असली वर्किंग सेट है, नाकामी नहीं।",
+    "rule.soreness": "एक-दो दिन मांसपेशियों में दर्द सामान्य है। जोड़ों में तेज़ दर्द नहीं — रुकें और दोबारा जाँचें।",
+    "rule.missed": "एक दिन छूटा तो बस एक दिन छूटा। अगले तय दिन से फिर शुरू करें, अगले महीने से नहीं।",
+    "rule.progress": "वज़न या कठिनाई बढ़ाने से पहले हर सेट में एक रेप बढ़ाएँ।",
+
+    # personalised notes
+    "note.student": "सेशन को रोज़ होने वाली किसी चीज़ से जोड़ें — आख़िरी क्लास के तुरंत बाद, या शाम की पढ़ाई से पहले। तय संकेत प्रेरणा से ज़्यादा काम करता है।",
+    "note.worker": "सेशन को कैलेंडर में असली ब्लॉक की तरह रखें। बिना तय समय वाला व्यायाम व्यस्त हफ़्ते में सबसे पहले कटता है।",
+    "note.new": "पहले दो हफ़्ते बहुत आसान लगने चाहिए। यह जानबूझकर है — पहले आदत बनती है, फिर भार।",
+    "note.short": "छोटे सेशन काम करते हैं। 15 मिनट की नियमितता उस एक घंटे से बेहतर है जो दो बार करके छूट जाए।",
+    "note.many_days": "नई दिनचर्या के लिए पाँच या ज़्यादा दिन महत्वाकांक्षी है। चूकने लगें तो पूरा हफ़्ता छोड़ने के बजाय तीन अच्छे दिनों पर आ जाएँ।",
+    "note.posture": "पोस्चर का काम तभी टिकता है जब डेस्क भी बदले: स्क्रीन का ऊपरी किनारा आँखों के बराबर, कोहनियाँ 90° पर, पैर ज़मीन पर सपाट। हर 90 मिनट में डेस्क रीसेट करें।",
+    "note.stress": "ख़ास तौर पर तनाव के लिए, बाहर दिन की रोशनी में टहलना घर के अंदर के कार्डियो से बेहतर है — रोशनी नींद के लिए उतनी ही मदद करती है जितनी हलचल।",
+    # The limit list is appended after a colon rather than dropped into the
+    # middle of the sentence: Hindi would need the oblique case there
+    # ("कलाइयाँ" -> "कलाइयों में"), and the inserted words come from a table
+    # that carries only the direct form.
+    "note.limits": "इन जगहों पर आम तौर पर तकलीफ़ बढ़ाने वाले व्यायाम हटा दिए गए हैं: %s। फिर भी कहीं दर्द हो तो उसे छोड़ दें और फ़िज़ियोथेरेपिस्ट को बताएँ।",
+
+    "disclaimer": "यदि आपको हृदय रोग है, आप गर्भवती हैं, सर्जरी या चोट से उबर रहे हैं, या आपको व्यायाम से बचने के लिए कहा गया है, तो शुरू करने से पहले डॉक्टर से सलाह लें।",
+}
+
+_PLAN_BN: Dict[str, str] = {
+    # push
+    "ex.wall_pushup.name": "দেয়াল পুশ-আপ",
+    "ex.wall_pushup.dose": "3 × 10",
+    "ex.wall_pushup.cue": "হাত বুকের উচ্চতায়, শরীর এক সরলরেখায়, কনুই প্রায় 45° কোণে শরীরের কাছে।",
+    "ex.incline_pushup.name": "ইনক্লাইন পুশ-আপ (হাত টেবিল বা বিছানায়)",
+    "ex.incline_pushup.dose": "3 × 8",
+    "ex.incline_pushup.cue": "পৃষ্ঠ যত নিচু, তত কঠিন। পাঁজর নিচে রাখুন, কোমর ঝুলতে দেবেন না।",
+    "ex.pushup.name": "পুশ-আপ",
+    "ex.pushup.dose": "4 × 8",
+    "ex.pushup.cue": "পুরো রেঞ্জ, নয়তো নয়। ফর্ম ভাঙার দুই রেপ আগেই সেট থামান।",
+    "ex.band_overhead_press.name": "ব্যান্ড ওভারহেড প্রেস",
+    "ex.band_overhead_press.dose": "3 × 12",
+    "ex.band_overhead_press.cue": "ব্যান্ডের উপর দাঁড়ান, সোজা উপরে ঠেলুন, কোমর পিছনে বাঁকাবেন না।",
+    "ex.db_floor_press.name": "ডাম্বেল ফ্লোর প্রেস",
+    "ex.db_floor_press.dose": "3 × 10",
+    "ex.db_floor_press.cue": "কনুই মেঝেতে থামবে। কাঁধের জন্য বেঞ্চ প্রেসের চেয়ে নিরাপদ।",
+
+    # pull
+    "ex.band_row.name": "ব্যান্ড রো",
+    "ex.band_row.dose": "3 × 12",
+    "ex.band_row.cue": "পাঁজর পর্যন্ত টানুন, কাঁধের হাড় চেপে ধরুন, কাঁধ উঁচু করবেন না।",
+    "ex.towel_row.name": "তোয়ালে রো (দরজার হাতলে)",
+    "ex.towel_row.dose": "3 × 12",
+    "ex.towel_row.cue": "শক্ত হাতলে তোয়ালে জড়িয়ে পিছনে হেলুন, তারপর নিজেকে টেনে তুলুন।",
+    "ex.prone_ytw.name": "উপুড় হয়ে Y-T-W রেইজ",
+    "ex.prone_ytw.dose": "2 × 8 প্রতিটি",
+    "ex.prone_ytw.cue": "উপুড় হয়ে শুয়ে হাত মাত্র কয়েক সেন্টিমিটার তুলুন। ডেস্ক-পশ্চারের সরাসরি দাওয়াই।",
+    "ex.db_single_arm_row.name": "ডাম্বেল এক-হাতি রো",
+    "ex.db_single_arm_row.dose": "3 × 10 প্রতি হাতে",
+    "ex.db_single_arm_row.cue": "পিঠ সোজা, হাত চেয়ারে, কনুই পাঁজর ছাড়িয়ে পিছনে টানুন।",
+    "ex.inverted_row.name": "ইনভার্টেড রো / সহায়তায় পুল-আপ",
+    "ex.inverted_row.dose": "4 × 6",
+    "ex.inverted_row.cue": "নামার সময় ধীরে — শক্তি ওই অর্ধেকেই তৈরি হয়।",
+
+    # squat
+    "ex.sit_to_stand.name": "চেয়ার থেকে বসা-ওঠা",
+    "ex.sit_to_stand.dose": "3 × 10",
+    "ex.sit_to_stand.cue": "চেয়ার ছুঁয়ে যান, তাতে ধপ করে বসবেন না। হাঁটু পায়ের আঙুলের সোজাসুজি থাকুক।",
+    "ex.bodyweight_squat.name": "বডিওয়েট স্কোয়াট",
+    "ex.bodyweight_squat.dose": "3 × 12",
+    "ex.bodyweight_squat.cue": "পা কাঁধ-চওড়া, বুক উঁচু, যতটা নিচে ভঙ্গি ধরে রাখতে পারেন ততটাই।",
+    "ex.split_squat.name": "স্প্লিট স্কোয়াট (দেয়াল ধরে)",
+    "ex.split_squat.dose": "3 × 8 প্রতি পায়ে",
+    "ex.split_squat.cue": "পিছনের হাঁটু সোজা নিচে নামবে। ভারসাম্য না আসা পর্যন্ত দেয়াল ধরে থাকুন।",
+    "ex.goblet_squat.name": "গবলেট স্কোয়াট",
+    "ex.goblet_squat.dose": "4 × 10",
+    "ex.goblet_squat.cue": "ওজন বুকের কাছে, নিচে গেলে কনুই হাঁটুর ভিতরে।",
+
+    # hinge
+    "ex.glute_bridge.name": "গ্লুট ব্রিজ",
+    "ex.glute_bridge.dose": "3 × 12",
+    "ex.glute_bridge.cue": "গোড়ালিতে চাপ দিন, উপরে গিয়ে চেপে ধরুন, পাঁজর নিচে থাকুক।",
+    "ex.hip_hinge_wall.name": "দেয়ালের দিকে হিপ হিঞ্জ",
+    "ex.hip_hinge_wall.dose": "3 × 10",
+    "ex.hip_hinge_wall.cue": "দেয়াল থেকে এক ফুট দূরে দাঁড়ান, নিতম্ব পিছনে ঠেলে দেয়াল ছোঁয়ান। পিঠ সোজা থাকুক।",
+    "ex.single_leg_glute_bridge.name": "এক পায়ের গ্লুট ব্রিজ",
+    "ex.single_leg_glute_bridge.dose": "3 × 8 প্রতি পায়ে",
+    "ex.single_leg_glute_bridge.cue": "নিতম্ব সারাক্ষণ সমান থাকুক। হেলে গেলে দুই পায়ে ফিরে যান।",
+    "ex.db_rdl.name": "ডাম্বেল রোমানিয়ান ডেডলিফট",
+    "ex.db_rdl.dose": "3 × 10",
+    "ex.db_rdl.cue": "হাঁটু সামান্য বাঁকা, ওজন পায়ের কাছে, হ্যামস্ট্রিং টান ধরলেই থামুন।",
+
+    # core
+    "ex.dead_bug.name": "ডেড বাগ",
+    "ex.dead_bug.dose": "3 × 8 প্রতি দিকে",
+    "ex.dead_bug.cue": "কোমর মেঝেতে চেপে থাকুক। বেশিবার নয়, ধীরে করাই ভালো।",
+    "ex.front_plank.name": "ফ্রন্ট প্ল্যাঙ্ক",
+    "ex.front_plank.dose": "3 × 20 সেকেন্ড",
+    "ex.front_plank.cue": "গ্লুট চাপুন, পাঁজর ভিতরে। নিতম্ব ঝুলে পড়ার সঙ্গে সঙ্গে থামুন।",
+    "ex.side_plank_knees.name": "সাইড প্ল্যাঙ্ক (হাঁটু মেঝেতে)",
+    "ex.side_plank_knees.dose": "3 × 20 সেকেন্ড প্রতি দিকে",
+    "ex.side_plank_knees.cue": "কাঁধ একটার উপর একটা, নিতম্ব ছাদের দিকে তুলুন।",
+    "ex.bird_dog.name": "বার্ড ডগ",
+    "ex.bird_dog.dose": "3 × 8 প্রতি দিকে",
+    "ex.bird_dog.cue": "বিপরীত হাত ও পা, নিতম্বে কোনো মোচড় নয়। পিঠে যেন এক কাপ বসানো আছে।",
+
+    # cardio
+    "ex.brisk_walk.name": "দ্রুত হাঁটা",
+    "ex.brisk_walk.dose": "15 মিনিট",
+    "ex.brisk_walk.cue": "এত দ্রুত যেন কথা বলতে কষ্ট হয়। পারলে বাইরে — দিনের আলো ঘুমেও সাহায্য করে।",
+    "ex.stair_intervals.name": "সিঁড়ি ইন্টারভাল",
+    "ex.stair_intervals.dose": "6 × (উপরে + হেঁটে নিচে)",
+    "ex.stair_intervals.cue": "হস্টেল বা অফিসের সিঁড়িই যথেষ্ট। নিচে হেঁটে নামুন, কখনও দৌড়ে নয়।",
+    "ex.marching.name": "এক জায়গায় মার্চিং / হাই নি",
+    "ex.marching.dose": "4 × 45 সেকেন্ড",
+    "ex.marching.cue": "ছোট ঘরের জন্য। নরমভাবে নামুন, পায়ের পাতার সামনে থাকুন।",
+    "ex.skipping.name": "স্কিপিং",
+    "ex.skipping.dose": "6 × 45 সেকেন্ড",
+    "ex.skipping.cue": "ছোট লাফ, কাজটা কব্জি করবে, হাত নয়।",
+
+    # mobility
+    "ex.cat_cow.name": "ক্যাট-কাউ",
+    "ex.cat_cow.dose": "10 ধীর রেপ",
+    "ex.cat_cow.cue": "শ্বাসের সঙ্গে চলুন। শ্বাস নিতে নিতে পিঠ নিচে, ছাড়তে ছাড়তে উপরে।",
+    "ex.thoracic_rotation.name": "থোরাসিক রোটেশন (ওপেন বুক)",
+    "ex.thoracic_rotation.dose": "8 প্রতি দিকে",
+    "ex.thoracic_rotation.cue": "পাশ ফিরে শুয়ে, হাঁটু একটার উপর একটা, উপরের হাত চোখ দিয়ে অনুসরণ করুন।",
+    "ex.hip_flexor_stretch.name": "হিপ ফ্লেক্সর স্ট্রেচ (এক হাঁটু গেড়ে)",
+    "ex.hip_flexor_stretch.dose": "45 সেকেন্ড প্রতি দিকে",
+    "ex.hip_flexor_stretch.cue": "আগে পিছনের গ্লুট চাপুন, তারপর ধীরে সামনে ঝুঁকুন। কোমর পিছনে বাঁকাবেন না।",
+    "ex.chest_doorway_stretch.name": "দরজায় বুকের স্ট্রেচ",
+    "ex.chest_doorway_stretch.dose": "45 সেকেন্ড প্রতি দিকে",
+    "ex.chest_doorway_stretch.cue": "বাহু দরজার চৌকাঠে রেখে ধীরে সামনে পা বাড়ান। ঝুঁকে পড়া কাঁধের সরাসরি সমাধান।",
+    "ex.chin_tuck.name": "ঘাড়ের চিন টাক",
+    "ex.chin_tuck.dose": "10 × 5 সেকেন্ড",
+    "ex.chin_tuck.cue": "থুতনি সোজা পিছনে, নিচে নয়। খুলির গোড়ায় টান অনুভব করবেন।",
+    "ex.calf_hamstring_stretch.name": "কাফ ও হ্যামস্ট্রিং স্ট্রেচ",
+    "ex.calf_hamstring_stretch.dose": "45 সেকেন্ড প্রতি দিকে",
+    "ex.calf_hamstring_stretch.cue": "মৃদু টান, কখনও তীক্ষ্ণ ব্যথা নয়। শ্বাস ছাড়তে ছাড়তে ছেড়ে দিন।",
+
+    # session scaffolding
+    "dose.warmup": "30-45 সেকেন্ড",
+    "day.1": "দিন 1", "day.2": "দিন 2", "day.3": "দিন 3", "day.4": "দিন 4",
+    "day.5": "দিন 5", "day.6": "দিন 6", "day.7": "দিন 7",
+    "pattern.push": "পুশ",
+    "pattern.pull": "পুল",
+    "pattern.squat": "স্কোয়াট",
+    "pattern.hinge": "হিঞ্জ",
+    "pattern.core": "কোর",
+    "pattern.cardio": "কার্ডিও",
+    "pattern.mobility": "মোবিলিটি",
+
+    # form + summary labels
+    "goal.energy": "প্রতিদিনের জন্য বেশি এনার্জি",
+    "goal.strength": "আরও শক্তিশালী হওয়া",
+    "goal.posture": "ডেস্ক-পশ্চার ঠিক করা",
+    "goal.weight": "ওজন নিয়ন্ত্রণ",
+    "goal.stress": "মানসিক চাপ কমানো",
+    "level.new": "কখনও নিয়মিত করিনি",
+    "level.returning": "বিরতির পরে ফিরছি",
+    "level.regular": "এখনই নিয়মিত করি",
+    "equip.none": "কিছু নেই — শুধু বডিওয়েট",
+    "equip.bands": "রেজিস্ট্যান্স ব্যান্ড",
+    "equip.dumbbells": "বাড়িতে ডাম্বেল",
+    "equip.gym": "পূর্ণ জিম",
+    "limit.knee": "হাঁটু",
+    "limit.back": "কোমর",
+    "limit.shoulder": "কাঁধ",
+    "limit.wrist": "কব্জি",
+    "limit.foot": "পা / গোড়ালি",
+
+    # rules
+    "rule.form": "ফর্ম ভাঙার দুই রেপ আগেই সেট থামান। ওটাই আসল ওয়ার্কিং সেট, ব্যর্থতা নয়।",
+    "rule.soreness": "একদিন-দুদিন পেশিতে ব্যথা স্বাভাবিক। গাঁটে তীক্ষ্ণ ব্যথা নয় — থামুন এবং আবার দেখুন।",
+    "rule.missed": "একদিন বাদ পড়া মানে শুধু একদিন। পরের নির্ধারিত দিনেই আবার শুরু করুন, পরের মাসে নয়।",
+    "rule.progress": "ওজন বা কঠিনতা বাড়ানোর আগে প্রতিটি সেটে একটি করে রেপ বাড়ান।",
+
+    # personalised notes
+    "note.student": "সেশনটিকে রোজ ঘটে এমন কিছুর সঙ্গে জুড়ে দিন — শেষ ক্লাসের ঠিক পরে, বা সন্ধ্যার পড়ার আগে। নির্দিষ্ট সংকেত অনুপ্রেরণার চেয়ে ভালো কাজ করে।",
+    "note.worker": "সেশনটি ক্যালেন্ডারে সত্যিকারের ব্লক হিসেবে রাখুন। সময় ঠিক না থাকলে ব্যস্ত সপ্তাহে ব্যায়ামই সবার আগে বাদ পড়ে।",
+    "note.new": "প্রথম দুই সপ্তাহ খুব সহজ লাগা উচিত। এটা ইচ্ছাকৃত — আগে অভ্যাস তৈরি হয়, তারপর ভার।",
+    "note.short": "ছোট সেশনও কাজ করে। 15 মিনিটের নিয়মিততা সেই এক ঘণ্টার চেয়ে ভালো যা দুবার করে ছেড়ে দেওয়া হয়।",
+    "note.many_days": "নতুন রুটিনের জন্য পাঁচ বা তার বেশি দিন উচ্চাকাঙ্ক্ষী। পিছিয়ে পড়লে পুরো সপ্তাহ ছেড়ে দেওয়ার বদলে তিনটি ভালো দিনে নেমে আসুন।",
+    "note.posture": "পশ্চারের কাজ তখনই টেকে যখন ডেস্কও বদলায়: স্ক্রিনের উপরের কিনারা চোখ বরাবর, কনুই 90°, পা মেঝেতে সমান। প্রতি 90 মিনিটে ডেস্ক রিসেট করুন।",
+    "note.stress": "বিশেষ করে মানসিক চাপের জন্য, বাইরে দিনের আলোয় হাঁটা ঘরের ভিতরের কার্ডিওর চেয়ে ভালো — আলোটা ঘুমের জন্য নড়াচড়ার মতোই সাহায্য করে।",
+    # Colon-list for the same reason as Hindi: "হাঁটু" would need "-তে" here,
+    # and "পা / গোড়ালি" would not inflect cleanly at all.
+    "note.limits": "যেসব ব্যায়াম সাধারণত এই জায়গাগুলিতে সমস্যা বাড়ায় সেগুলি বাদ দেওয়া হয়েছে: %s। তবু কোথাও ব্যথা হলে সেটি এড়িয়ে যান এবং ফিজিওথেরাপিস্টকে জানান।",
+
+    "disclaimer": "আপনার হৃদরোগ থাকলে, আপনি গর্ভবতী হলে, অস্ত্রোপচার বা আঘাত থেকে সেরে উঠছেন, অথবা আপনাকে ব্যায়াম এড়াতে বলা হয়ে থাকলে, শুরু করার আগে ডাক্তারের পরামর্শ নিন।",
+}
+
+PLAN_STRINGS: Dict[str, Dict[str, str]] = {
+    "hi-IN": _PLAN_HI,
+    "bn-IN": _PLAN_BN,
+}
+
+# Languages whose Move plan content is fully translated. en-IN counts: its
+# "translation" is the English source itself, which is by definition complete.
+TRANSLATED_PLANS = [DEFAULT_LANG] + sorted(PLAN_STRINGS.keys())
+
+
+def plan_text(code: str, key: str, fallback: str = "") -> str:
+    """
+    One Move-plan content string.
+
+    `fallback` is the English source text from fitness.py, so an unregistered
+    language, an unregistered key, or a typo in a key all degrade to readable
+    English rather than to a blank line or a KeyError.
+    """
+    return PLAN_STRINGS.get(code or DEFAULT_LANG, {}).get(key) or fallback

@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" type="image/png" href="/static/favicon.png">
+<!-- SVG first: browsers that support it take it and get a mark that is sharp at
+     any tab size and follows the OS light/dark preference. The PNG stays as the
+     fallback for those that do not, and as the apple-touch-icon, which iOS
+     requires as a raster. Both now carry the same heart-and-leaf mark as the
+     splash, login and header. -->
+<link rel="icon" type="image/svg+xml" href="/static/brand/mark.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="/static/favicon.png">
 <link rel="apple-touch-icon" href="/static/favicon.png">
 <meta name="color-scheme" content="light dark">
 <title>Health</title>
@@ -35,15 +41,50 @@
 </head>
 <body>
 
+<!-- ================= BRAND MARK =================
+     One definition, referenced by <use> in the splash, the login gate and the
+     header, so the three can no longer drift apart.
+
+     Why this replaced /static/brand/logo.jpeg: that file baked a dark navy
+     background into a JPEG, so on the light theme it rendered as a dark disc;
+     it baked in an English "HEALTH & WELLNESS" wordmark that .app-logo's
+     circular crop then cut off, leaving an illegible smudge at 36px and
+     contradicting the localised brand word this app renders as live text
+     beside it; and it carried a stethoscope, which reads as a diagnostic claim
+     from an app whose own disclaimer says it does not diagnose.
+
+     Inline rather than an <img src="mark.svg"> because only inline SVG
+     inherits currentColor — an external SVG is an isolated document and could
+     not follow html[data-theme], which is how this app's own theme toggle
+     works. It is in the initial markup, so it paints on the first frame with
+     no extra request, which is the same reason the splash lives here.
+
+     A heart for care and a leaf for growth. No cross, no stethoscope, no
+     caduceus: nothing that claims to be clinical. -->
+<svg class="brand-sprite" aria-hidden="true" focusable="false">
+  <symbol id="brandMark" viewBox="0 0 48 48" fill="currentColor">
+    <!-- Heart with the leaf punched out as negative space (evenodd), so the
+         hole shows whatever surface sits behind it and the mark needs no
+         background colour of its own. -->
+    <path fill-rule="evenodd" clip-rule="evenodd"
+          d="M24 39.6c-1.1 0-2.2-.4-3-1.1l-.1-.1C13.4 31.6 6 24.9 6 17.2 6 11.6 10.3 7.2 15.9 7.2c3.1 0 6 1.4 8.1 3.8 2.1-2.4 5-3.8 8.1-3.8 5.6 0 9.9 4.4 9.9 10 0 7.7-7.4 14.4-14.9 21.2-.9.8-2 1.2-3.1 1.2ZM17.5 29.5C18.1 21.1 22.6 16.6 31 16c-.6 8.4-5.1 12.9-13.5 13.5Z"/>
+    <!-- Midrib, along the leaf's long axis. Sits inside the hole, so it is
+         drawn in the mark colour and is what stops the leaf reading as a
+         plain lens. Inset from both cusps so it never touches the edge. -->
+    <path d="M19.6 27.4 28.4 18.6" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" fill="none"/>
+  </symbol>
+</svg>
+
 <!-- Splash. Lives in the markup rather than being created by JS so it is present
      on the very first painted frame — a JS-injected splash flashes the bare app
      first, which is the thing a splash exists to prevent. -->
 <div id="splash" role="status" aria-live="polite" aria-busy="true" aria-label="Loading">
   <div class="splash-inner">
-    <!-- Intrinsic size matches the CSS so the first painted frame reserves the
-         right box and the name below it does not jump once the image decodes. -->
-    <img src="/static/brand/logo.jpeg" class="app-logo splash-logo" alt="" aria-hidden="true"
-         width="96" height="96">
+    <!-- Explicit size reserves the box on the first painted frame, so the name
+         below it does not jump. Nothing to decode now that this is inline. -->
+    <svg class="brand-mark splash-logo" width="96" height="96" aria-hidden="true"
+         focusable="false"><use href="#brandMark"/></svg>
     <div class="splash-name" id="splashName">Health</div>
     <div class="splash-tagline" data-i18n="splash_tagline">Family care in your language</div>
     <div class="splash-bar" aria-hidden="true"><span></span></div>
@@ -55,34 +96,41 @@
 <div id="loginScreen" class="login-screen hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
   <!-- Emergency numbers must never sit behind a sign-in. Same position and
        styling as the header SOS so it is where the hand already expects it. -->
-  <button id="loginSosBtn" class="sos login-sos" type="button" aria-label="Emergency numbers">SOS</button>
+  <button id="loginSosBtn" class="sos login-sos" type="button"
+          data-i18n-aria="emergency_numbers" aria-label="Emergency numbers">SOS</button>
   <div class="login-card">
-    <!-- Intrinsic size matches the CSS so the card does not reflow once the
-         image decodes. -->
-    <img src="/static/brand/logo.jpeg" alt="" class="app-logo" width="64" height="64">
+    <svg class="brand-mark login-logo" width="64" height="64" aria-hidden="true"
+         focusable="false"><use href="#brandMark"/></svg>
     <h1 id="loginTitle">Health</h1>
-    <p class="login-sub" id="loginSub">Family care in your language</p>
+    <p class="login-sub" id="loginSub" data-i18n="splash_tagline">Family care in your language</p>
 
-    <button type="button" class="login-btn" id="loginGoogle">Continue with Google</button>
-    <button type="button" class="login-btn" id="loginApple">Continue with Apple</button>
-    <button type="button" class="login-btn" id="loginRapsie">Continue with Rapsie</button>
-    <button type="button" class="login-btn login-btn-primary" id="loginEmailBtn">Continue with Email</button>
+    <button type="button" class="login-btn" id="loginGoogle" disabled aria-disabled="true">Google — Coming soon</button>
+    <button type="button" class="login-btn" id="loginApple" disabled aria-disabled="true">Apple — Coming soon</button>
+    <button type="button" class="login-btn" id="loginRapsie" disabled aria-disabled="true">Rapsie — Coming soon</button>
+    <button type="button" class="login-btn login-btn-primary" id="loginEmailBtn" data-i18n="login_email">Continue with Email</button>
 
     <div id="loginForm" class="login-form hidden">
-      <input type="email" id="loginEmail" autocomplete="email" placeholder="Email" aria-label="Email">
-      <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Password (8+ characters)" aria-label="Password">
-      <button type="button" class="btn primary wide" id="loginSubmit">Sign in</button>
+      <input type="email" id="loginEmail" autocomplete="email" placeholder="Email"
+             data-i18n-placeholder="login_email_ph" aria-label="Email">
+      <input type="password" id="loginPassword" autocomplete="current-password"
+             placeholder="Password (8+ characters)"
+             data-i18n-placeholder="login_password_ph" aria-label="Password">
+      <p class="login-form-hint" data-i18n="login_form_hint">New email? We’ll create a local account. Existing account? We’ll sign you in.</p>
+      <!-- Carries data-i18n so the resting label follows the language too; app.js
+           restores this same key after a submit finishes. -->
+      <button type="button" class="btn primary wide" id="loginSubmit" data-i18n="login_continue">Continue</button>
       <div id="loginError" class="msg-meta-error hidden" role="alert"></div>
     </div>
 
-    <button type="button" class="login-guest" id="loginGuest">Continue as guest (demo)</button>
-    <p class="login-privacy">Health data stays on this device in v1.</p>
+    <button type="button" class="login-guest" id="loginGuest" data-i18n="login_guest">Continue as guest</button>
+    <p class="login-privacy" data-i18n="login_privacy">Health data stays on this device in v1.</p>
   </div>
 </div>
 
 <header class="topbar">
   <div class="brand">
-    <img src="/static/brand/logo.jpeg" alt="" class="app-logo" width="36" height="36">
+    <svg class="brand-mark" width="36" height="36" aria-hidden="true"
+         focusable="false"><use href="#brandMark"/></svg>
     <span>
       <strong id="brandName">Health</strong>
       <small data-i18n="tagline">Health guidance in your language</small>
@@ -95,9 +143,13 @@
     <label class="sr-only" for="langSelect">Language</label>
     <select id="langSelect" class="lang-select" title="Language"></select>
     <button id="themeToggle" class="theme-toggle" type="button" title="Toggle light / dark" aria-label="Toggle theme">☾</button>
-    <button id="simpleModeBtn" type="button" class="simple-toggle" title="Simple mode" aria-label="Simple mode" aria-pressed="false">Simple</button>
-    <button id="signOutBtn" type="button" class="signout-btn" title="Sign out">Sign out</button>
-    <button id="sosBtn" class="sos" type="button" aria-label="Emergency numbers">SOS</button>
+    <button id="simpleModeBtn" type="button" class="simple-toggle"
+            data-i18n="simple_toggle" data-i18n-title="simple_mode" data-i18n-aria="simple_mode"
+            title="Simple mode" aria-label="Simple mode" aria-pressed="false">Simple</button>
+    <button id="signOutBtn" type="button" class="signout-btn"
+            data-i18n="sign_out" data-i18n-title="sign_out" title="Sign out">Sign out</button>
+    <button id="sosBtn" class="sos" type="button"
+            data-i18n-aria="emergency_numbers" aria-label="Emergency numbers">SOS</button>
   </div>
 </header>
 
@@ -106,8 +158,9 @@
      never be covered by a status message. -->
 <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
   <span class="offline-dot" aria-hidden="true"></span>
-  <span id="offlineText">You are offline. Some features are limited.</span>
-  <button type="button" id="offlineRetry" class="offline-retry">Tap to retry</button>
+  <span id="offlineText" data-i18n="offline_banner">You are offline. Some features are limited.</span>
+  <button type="button" id="offlineRetry" class="offline-retry"
+          data-i18n="offline_retry">Tap to retry</button>
 </div>
 
 <nav class="tabs" id="tabs" role="tablist">
@@ -361,36 +414,43 @@
 
 <!-- ================= CARE ================= -->
 <section class="panel" data-panel="care">
-  <div class="card">
-    ...
-...
-<div id="liveMapPanel" class="card" style="margin-bottom:14px;display:none">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
-    <strong id="liveMapTitle">Live map results</strong>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div class="card care-directory">
+    <div class="care-directory-heading">
+      <div>
+        <p class="care-eyebrow">Care directory</p>
+        <h2>Find the right kind of care</h2>
+        <p class="care-intro">Filter the directory, then request a suitable time. For urgent symptoms, use SOS instead of waiting for an appointment.</p>
+      </div>
+    </div>
+    <div class="care-filters">
+      <label><span>Specialty</span><select id="cSpecialty"></select></label>
+      <label><span>City</span><select id="cCity"></select></label>
+      <label><span>Visit type</span><select id="cMode"></select></label>
+      <button type="button" class="btn primary" id="cSearch">Find care</button>
+    </div>
+    <div class="notice care-notice" id="careNotice" role="note"></div>
+  </div>
+
+  <div id="providerList" class="grid care-results" aria-live="polite" aria-busy="false"></div>
+
+  <section id="liveMapPanel" class="card care-map-panel" hidden>
+    <div class="care-map-heading">
+      <div>
+        <p class="care-eyebrow">Map search</p>
+        <h2 id="liveMapTitle">Nearby care</h2>
+      </div>
+      <div class="care-map-actions">
       <a id="openGoogleMaps" class="btn" href="#" target="_blank" rel="noopener">Google Maps</a>
       <a id="openAppleMaps" class="btn" href="#" target="_blank" rel="noopener">Apple Maps</a>
+      </div>
     </div>
-  </div>
-  <iframe id="liveMapFrame"
-          title="Live specialist map"
-          width="100%"
-          height="360"
-          style="border:0;border-radius:12px;background:#0b1220"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"></iframe>
-  <p class="muted" style="margin-top:8px">
-    Live map search of real clinics near you. Sample directory cards below are placeholders until partner data or Places API is connected.
-  </p>
-</div>
-<div id="providerList" class="grid"></div><div class="notice" id="careNotice"></div>
-    <div class="filters">
-      <label>Specialty <select id="cSpecialty"></select></label>
-      <label>City <select id="cCity"></select></label>
-      <label>Mode <select id="cMode"></select></label>
-      <button class="btn" id="cSearch">Search</button>
-    </div>
-  </div>
+    <iframe id="liveMapFrame"
+            title="Nearby care map"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <p class="care-map-note">Open the search in Maps to choose a nearby place. Rapsie does not verify map listings.</p>
+  </section>
+
   <div class="card">
     <h2>Your requests</h2>
     <div id="apptList"></div>
@@ -448,8 +508,30 @@
         automatically — you tap to dial.</p>
     </div>
 
+    <!-- Optional lock for a family member's record. Hidden for "Myself" — you
+         cannot lock yourself out of your own log, and there is no recovery. -->
+    <div class="pin-zone hidden" id="pinZone">
+      <h3 data-i18n="pin_heading">Profile PIN</h3>
+      <p class="fineprint" id="pinState"></p>
+      <div class="row">
+        <button type="button" class="btn" id="pinSetBtn" data-i18n="pin_set_btn">Set PIN</button>
+        <button type="button" class="btn hidden" id="pinChangeBtn" data-i18n="pin_change_btn">Change PIN</button>
+        <button type="button" class="btn-cancel hidden" id="pinRemoveBtn" data-i18n="pin_remove_btn">Remove PIN</button>
+      </div>
+      <p class="fineprint" data-i18n="pin_fineprint">Hashed and stored on this device only. Emergency numbers
+        and trusted contacts are never locked.</p>
+    </div>
+
+    <!-- Archived family members. Hidden while empty; app.js fills it. -->
+    <div class="archive-zone hidden" id="archiveZone">
+      <h3 data-i18n="archive_heading">Archived members</h3>
+      <div id="archiveList"></div>
+      <p class="fineprint" data-i18n="archive_fineprint">Their logs, plans, appointments and PIN are
+        kept. Restore brings the member back exactly as they were.</p>
+    </div>
+
     <div class="danger-zone">
-      <button type="button" id="pDelete" class="btn-danger" data-i18n="del_profile_btn">Delete Profile</button>
+      <button type="button" id="pDelete" class="btn-danger" data-i18n="archive_profile_btn">Remove Profile</button>
     </div>
   </div>
 
@@ -518,29 +600,65 @@
 
 <div class="modal hidden" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
   <div class="modal-card">
-    <h2 id="deleteTitle" data-i18n="del_confirm_title">Delete Profile?</h2>
+    <!-- Title, callout and confirm button carry no data-i18n: app.js sets all
+         three when the dialog opens, because they differ between the reversible
+         "archive" mode and the irreversible "purge" mode. A [data-i18n] sweep
+         would reset them to the archive wording while purge mode was on screen,
+         which is a worse failure than a stale language. -->
+    <h2 id="deleteTitle">Remove this profile?</h2>
     <p class="muted" id="deleteWho"></p>
-    <div class="callout callout-danger">
-<span data-i18n="del_confirm_body">This permanently deletes all logs, plans, and appointments. This cannot be undone.</span>
-    </div>
+    <!-- This used to read "permanently deletes... cannot be undone", which was
+         true of the old hard delete and is now the opposite of what happens.
+         Copy that overstates the damage teaches people to distrust the app. -->
+    <div class="callout" id="deleteCallout">They leave the profile switcher. Their logs, plans, appointments and PIN are kept, and you can restore them from profile settings.</div>
     <div id="deleteError" class="msg-meta-error hidden" role="alert"></div>
     <div class="row">
-      <button type="button" class="btn-danger" id="deleteConfirm" data-i18n="del_confirm_yes">Yes, delete</button>
+      <button type="button" class="btn-danger" id="deleteConfirm">Yes, remove</button>
       <button type="button" class="btn" id="deleteCancel" data-i18n="del_cancel">Cancel</button>
     </div>
+  </div>
+</div>
+
+<!-- Profile PIN. One dialog for unlock / set / change / remove — the rows it
+     shows are what tells them apart. type="password" plus inputmode="numeric"
+     gives a phone keypad without putting the digits on screen. -->
+<div class="modal hidden" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="modal-card">
+    <!-- The dialog covers the header, and with it the SOS button. Same answer
+         as the login gate: emergency numbers get their own control on the card
+         so they are never more than one tap away, PIN or no PIN. -->
+    <button id="pinSosBtn" class="sos login-sos" type="button"
+            data-i18n-aria="emergency_numbers" aria-label="Emergency numbers">SOS</button>
+    <h2 id="pinTitle">Enter PIN</h2>
+    <p class="muted" id="pinWho"></p>
+    <label class="pin-row hidden" id="pinCurrentRow">
+      <span data-i18n="pin_current">PIN</span>
+      <input type="password" id="pinCurrent" inputmode="numeric" pattern="[0-9]*"
+             maxlength="6" autocomplete="off" aria-label="PIN">
+    </label>
+    <label class="pin-row hidden" id="pinNewRow">
+      <span data-i18n="pin_new">New PIN (4–6 digits)</span>
+      <input type="password" id="pinNew" inputmode="numeric" pattern="[0-9]*"
+             maxlength="6" autocomplete="off" aria-label="New PIN">
+    </label>
+    <div id="pinError" class="msg-meta-error hidden" role="alert"></div>
+    <div class="row">
+      <button type="button" class="btn primary" id="pinOk">Unlock</button>
+      <button type="button" class="btn" id="pinCancel" data-i18n="del_cancel">Cancel</button>
+    </div>
+    <p class="fineprint" data-i18n="pin_no_recovery">There is no PIN recovery. If it is forgotten, the
+      member's record can only be removed by deleting the profile.</p>
   </div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
 
 <script src="/static/human3d.js"></script>
+<!-- The service worker used to be registered by an inline script tag here. The
+     page is served with Content-Security-Policy script-src 'self', which
+     blocks inline execution, so that registration never ran and offline mode
+     silently did nothing. It now lives at the end of app.js, which CSP
+     allows. Do not reintroduce inline script without a nonce or hash. -->
 <script src="/static/app.js"></script>
-<script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/static/sw.js').catch(() => {});
-  });
-}
-</script>
 </body>
 </html>

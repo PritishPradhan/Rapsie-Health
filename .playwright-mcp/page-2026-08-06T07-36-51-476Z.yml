@@ -1,0 +1,72 @@
+- generic [active] [ref=f38e1]:
+  - status "Loading":
+    - generic:
+      - generic: Health
+      - generic: Family care in your language
+  - banner [ref=f38e2]:
+    - strong [ref=f38e7]: Health
+    - generic [ref=f38e8]:
+      - generic [ref=f38e9]: Active profile
+      - combobox "Active profile" [ref=f38e10]:
+        - option "🙋 Meera" [selected]
+        - option "＋ Add family member"
+      - generic [ref=f38e11]: Language
+      - combobox "Language" [ref=f38e12]:
+        - option "English" [selected]
+        - option "हिन्दी · Hindi"
+        - option "বাংলা · Bengali"
+        - option "தமிழ் · Tamil"
+        - option "తెలుగు · Telugu"
+        - option "मराठी · Marathi"
+        - option "ગુજરાતી · Gujarati"
+        - option "ಕನ್ನಡ · Kannada"
+        - option "മലയാളം · Malayalam"
+        - option "ਪੰਜਾਬੀ · Punjabi"
+        - option "ଓଡ଼ିଆ · Odia"
+        - option "অসমীয়া · Assamese"
+        - option "اردو · Urdu"
+        - option "नेपाली · Nepali"
+        - option "العربية · Arabic"
+        - option "Español · Spanish"
+        - option "Français · French"
+      - button "Toggle theme" [ref=f38e13] [cursor=pointer]: ☀
+      - button "Simple mode" [ref=f38e14] [cursor=pointer]: Simple
+      - button "Sign out" [ref=f38e15] [cursor=pointer]
+      - button "Emergency numbers" [ref=f38e16] [cursor=pointer]: SOS
+  - tablist [ref=f38e17]:
+    - tab "Body map" [ref=f38e18] [cursor=pointer]:
+      - generic [ref=f38e19]: 🧍
+    - tab "Ask" [ref=f38e21] [cursor=pointer]:
+      - generic [ref=f38e22]: 💬
+    - tab "Calm" [ref=f38e24] [cursor=pointer]:
+      - generic [ref=f38e25]: 🌊
+    - tab "Move" [ref=f38e27] [cursor=pointer]:
+      - generic [ref=f38e28]: 🏃
+    - tab "Care" [ref=f38e30] [cursor=pointer]:
+      - generic [ref=f38e31]: 🏥
+    - tab "Log" [ref=f38e33] [cursor=pointer]:
+      - generic [ref=f38e34]: 📓
+  - main [ref=f38e36]:
+    - generic [ref=f38e38]:
+      - generic [ref=f38e39]:
+        - generic [ref=f38e40]:
+          - group "Body model" [ref=f38e41]:
+            - button "Boy" [ref=f38e42] [cursor=pointer]
+            - button "Girl" [ref=f38e43] [cursor=pointer]
+          - group "View" [ref=f38e44]:
+            - button "Front" [ref=f38e45] [cursor=pointer]
+            - button "Back" [ref=f38e46] [cursor=pointer]
+        - generic [ref=f38e47]:
+          - generic "Interactive 3D body model" [ref=f38e48]
+          - button "⟳" [ref=f38e49] [cursor=pointer]
+          - generic [ref=f38e50]: Drag to rotate · tap a body part
+          - generic [ref=f38e51]: Today's note · Being unsure is a good reason to ask, not to wait.
+        - generic [ref=f38e52]:
+          - button "🩹 Skin" [ref=f38e53] [cursor=pointer]
+          - button "🧠 Mind & mood" [ref=f38e54] [cursor=pointer]
+          - button "🌡️ Fever / whole body" [ref=f38e55] [cursor=pointer]
+          - button "🫁 Breathing" [ref=f38e56] [cursor=pointer]
+      - generic [ref=f38e58]:
+        - generic [ref=f38e59]: 🧭
+        - heading "Tap a body part" [level=2] [ref=f38e60]
+        - paragraph [ref=f38e61]: Choose where it hurts and I will explain what to watch for.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Health">
+  <!-- Standalone copy of the #brandMark symbol in index.html, for the browser
+       tab and anywhere else an <img>/link href is required. The geometry is
+       byte-identical to the inline symbol so the two cannot drift.
+
+       It carries its own colour rather than currentColor: a favicon is loaded
+       as an isolated document and inherits nothing from the page. The media
+       query is the only theme signal available here — it follows the OS, not
+       the app's own toggle, which is correct for a browser tab (the tab strip
+       is chrome, not page content). -->
+  <style>
+    .mark { fill: #0e7c86; stroke: #0e7c86; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #35b3ba; stroke: #35b3ba; }
+    }
+  </style>
+  <path class="mark" stroke="none" fill-rule="evenodd" clip-rule="evenodd"
+        d="M24 39.6c-1.1 0-2.2-.4-3-1.1l-.1-.1C13.4 31.6 6 24.9 6 17.2 6 11.6 10.3 7.2 15.9 7.2c3.1 0 6 1.4 8.1 3.8 2.1-2.4 5-3.8 8.1-3.8 5.6 0 9.9 4.4 9.9 10 0 7.7-7.4 14.4-14.9 21.2-.9.8-2 1.2-3.1 1.2ZM17.5 29.5C18.1 21.1 22.6 16.6 31 16c-.6 8.4-5.1 12.9-13.5 13.5Z"/>
+  <path class="mark" fill="none" stroke-width="1.8" stroke-linecap="round"
+        d="M19.6 27.4 28.4 18.6"/>
+</svg>

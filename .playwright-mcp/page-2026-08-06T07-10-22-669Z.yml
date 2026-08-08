@@ -1,0 +1,85 @@
+- generic [active] [ref=f22e1]:
+  - status "Loading":
+    - generic:
+      - generic: Health
+      - generic: Family care in your language
+  - dialog [ref=f22e2]:
+    - button "Emergency numbers" [ref=f22e3] [cursor=pointer]: SOS
+    - generic [ref=f22e4]:
+      - heading "Health" [level=1] [ref=f22e5]
+      - paragraph [ref=f22e6]: Family care in your language
+      - button "Google — Coming soon" [disabled] [ref=f22e7]
+      - button "Apple — Coming soon" [disabled] [ref=f22e8]
+      - button "Rapsie — Coming soon" [disabled] [ref=f22e9]
+      - button "Continue with Email" [ref=f22e10] [cursor=pointer]
+      - button "Continue as guest (demo)" [ref=f22e11] [cursor=pointer]
+      - paragraph [ref=f22e12]: Health data stays on this device in v1.
+  - banner [ref=f22e13]:
+    - generic [ref=f22e15]:
+      - strong [ref=f22e16]: Health
+      - generic [ref=f22e17]: Health guidance in your language
+    - generic [ref=f22e18]:
+      - generic [ref=f22e19]: Active profile
+      - combobox "Active profile" [ref=f22e20]:
+        - option "＋ Add family member"
+      - generic [ref=f22e21]: Language
+      - combobox "Language" [ref=f22e22]:
+        - option "English" [selected]
+        - option "हिन्दी · Hindi"
+        - option "বাংলা · Bengali"
+        - option "தமிழ் · Tamil"
+        - option "తెలుగు · Telugu"
+        - option "मराठी · Marathi"
+        - option "ગુજરાતી · Gujarati"
+        - option "ಕನ್ನಡ · Kannada"
+        - option "മലയാളം · Malayalam"
+        - option "ਪੰਜਾਬੀ · Punjabi"
+        - option "ଓଡ଼ିଆ · Odia"
+        - option "অসমীয়া · Assamese"
+        - option "اردو · Urdu"
+        - option "नेपाली · Nepali"
+        - option "العربية · Arabic"
+        - option "Español · Spanish"
+        - option "Français · French"
+      - button "Toggle theme" [ref=f22e23] [cursor=pointer]: ☀
+      - button "Simple mode" [ref=f22e24] [cursor=pointer]: Simple
+      - button "Sign in" [ref=f22e25] [cursor=pointer]
+      - button "Emergency numbers" [ref=f22e26] [cursor=pointer]: SOS
+  - tablist [ref=f22e27]:
+    - tab "Body map" [ref=f22e28] [cursor=pointer]:
+      - generic [ref=f22e29]: 🧍
+    - tab "Ask" [ref=f22e31] [cursor=pointer]:
+      - generic [ref=f22e32]: 💬
+    - tab "Calm" [ref=f22e34] [cursor=pointer]:
+      - generic [ref=f22e35]: 🌊
+    - tab "Move" [ref=f22e37] [cursor=pointer]:
+      - generic [ref=f22e38]: 🏃
+    - tab "Care" [ref=f22e40] [cursor=pointer]:
+      - generic [ref=f22e41]: 🏥
+    - tab "Log" [ref=f22e43] [cursor=pointer]:
+      - generic [ref=f22e44]: 📓
+  - main [ref=f22e46]:
+    - generic [ref=f22e48]:
+      - generic [ref=f22e49]:
+        - generic [ref=f22e50]:
+          - group "Body model" [ref=f22e51]:
+            - button "Boy" [ref=f22e52] [cursor=pointer]
+            - button "Girl" [ref=f22e53] [cursor=pointer]
+          - group "View" [ref=f22e54]:
+            - button "Front" [ref=f22e55] [cursor=pointer]
+            - button "Back" [ref=f22e56] [cursor=pointer]
+        - generic [ref=f22e57]:
+          - generic "Interactive 3D body model" [ref=f22e58]
+          - button "⟳" [ref=f22e59] [cursor=pointer]
+          - generic [ref=f22e60]: Drag to rotate · tap a body part
+          - generic [ref=f22e61]: Today's note · Care you can keep doing beats care you cannot.
+        - generic [ref=f22e62]:
+          - button "🩹 Skin" [ref=f22e63] [cursor=pointer]
+          - button "🧠 Mind & mood" [ref=f22e64] [cursor=pointer]
+          - button "🌡️ Fever / whole body" [ref=f22e65] [cursor=pointer]
+          - button "🫁 Breathing" [ref=f22e66] [cursor=pointer]
+      - generic [ref=f22e68]:
+        - generic [ref=f22e69]: 🧭
+        - heading "Tap a body part" [level=2] [ref=f22e70]
+        - paragraph [ref=f22e71]: Choose where it hurts and I will explain what to watch for.
+  - generic [ref=f22e72]: Saving this needs an account. Sign in from the top right — everything else works as a guest.

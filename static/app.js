@@ -5,23 +5,20 @@
   const $  = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-  /* The logo <img> tags carried onerror="this.remove()" inline. An inline
-     handler is exactly what the CSP's script-src 'self' refuses to run, so the
-     behaviour lives here instead. Images that already failed before this file
-     executed are caught by the complete/naturalWidth check rather than by the
-     event, which has long since fired. */
-  $$("img.app-logo").forEach(img => {
-    if (img.complete && img.naturalWidth === 0) { img.remove(); return; }
-    img.addEventListener("error", () => img.remove(), { once: true });
-  });
+  /* The logo-image error handler that used to live here is gone with the image.
+     The brand mark is an inline <svg><use> in index.html now, so there is no
+     request to fail and nothing to remove when it does. */
 
   /* =========================================================   MOVE SECTION – Demo-ready planned routines   Goal: Busy students & office workers
      =========================================================
      Three hand-authored plans, one tap each, no form to fill. Steps are
      written in everyday language with the cue inside the step itself, so a
-     person never has to wonder how to do a move. Step text is English
-     (i18n packs are off-limits here), but every header and label flows
-     through t() so the surrounding UI still localises. */
+     person never has to wonder how to do a move.
+
+     This array is the English source AND the structure: ids, durations and the
+     number of steps in each phase live here only. Translations sit in
+     DEMO_MOVE_TEXT below and supply display strings only, so a language can
+     never add, drop or reorder a movement. */
   const DEMO_MOVE_PLANS = [
     {
       id: "desk_reset",
@@ -104,6 +101,192 @@
     }
   ];
 
+  /* Display text for the plans above, keyed by plan id then language.
+     These live here rather than in the server's i18n packs for two reasons:
+     the ready-made plans are the offline story, so their text must not depend
+     on an /api/ui fetch having succeeded; and flat keys would have to encode a
+     step's position (demo_desk_reset_main_2), which silently renumbers the
+     moment a step is inserted.
+
+     Step arrays are zipped onto the English source by position, so they must
+     stay the same length and order. Anything missing — a language, a plan, a
+     phase or a single step — falls through to the English above rather than
+     rendering blank. Digits stay ASCII so a dose reads the same in every
+     script; only the words around them are translated. */
+  const DEMO_MOVE_TEXT = {
+    desk_reset: {
+      "hi-IN": {
+        title: "डेस्क / ऑफ़िस रीसेट",
+        tag: "ऑफ़िस",
+        goal: "घंटों बैठने का असर हटाएँ — कंधे, कूल्हे और आँखें",
+        steps: {
+          warm_up: [
+            "गर्दन घुमाना – 30 सेकंड प्रत्येक ओर (धीरे; ठोड़ी कॉलर बोन की ओर, कोई झटका नहीं)",
+            "कंधे घुमाना – 20 बार (ऊपर, पीछे और नीचे — यही दिशा झुकी पीठ को ठीक करती है)",
+            "बैठकर रीढ़ का मोड़ – 20 सेकंड प्रत्येक ओर (पैर ज़मीन पर, मुड़कर कंधे के ऊपर से देखें)"
+          ],
+          main: [
+            "कुर्सी से उठना-बैठना – 12 बार (सीट को हल्के से छुएँ, बीच में सीधे खड़े हों)",
+            "दीवार पुश-अप – 12 बार (हाथ दीवार पर, शरीर एक सीधी रेखा में)",
+            "खड़े होकर कूल्हे घुमाना – 30 सेकंड प्रत्येक ओर (हाथ कमर पर, बड़े और आराम से चक्कर)",
+            "पंजों पर उठना – 20 बार (ऊँचा उठें, धीरे नीचे आएँ — बैठने के बाद पैरों की मुफ़्त कसरत)"
+          ],
+          cool_down: [
+            "आगे झुकना – 30 सेकंड (घुटने हल्के मुड़े, सिर को ढीला लटकने दें)",
+            "गहरी साँस – 5 धीमी साँसें (नाक से लें, धीरे-धीरे छोड़ें)"
+          ]
+        },
+        tip: "बहुत आसान लगा? मुख्य हिस्सा दोबारा करें। आज बहुत थके हैं? सिर्फ़ वार्म-अप कर लें — गर्दन और कंधों की तीन मिनट की कसरत भी फ़ायदा है।"
+      },
+      "bn-IN": {
+        title: "ডেস্ক / অফিস রিসেট",
+        tag: "অফিস",
+        goal: "ঘণ্টার পর ঘণ্টা বসার প্রভাব কাটান — কাঁধ, নিতম্ব ও চোখ",
+        steps: {
+          warm_up: [
+            "ঘাড় ঘোরানো – 30 সেকেন্ড প্রতি দিকে (ধীরে; থুতনি কলারবোনের দিকে, ঝাঁকুনি নয়)",
+            "কাঁধ ঘোরানো – 20 বার (উপরে, পিছনে ও নিচে — এই দিকটাই ঝুঁকে পড়া ঠিক করে)",
+            "বসে মেরুদণ্ড মোচড় – 20 সেকেন্ড প্রতি দিকে (পা মেঝেতে, ঘুরে কাঁধের উপর দিয়ে তাকান)"
+          ],
+          main: [
+            "চেয়ারে বসা-ওঠা – 12 বার (সিট হালকা ছুঁয়ে যান, মাঝে সোজা হয়ে দাঁড়ান)",
+            "দেয়াল পুশ-আপ – 12 বার (হাত দেয়ালে, শরীর এক সরলরেখায়)",
+            "দাঁড়িয়ে নিতম্ব ঘোরানো – 30 সেকেন্ড প্রতি দিকে (হাত কোমরে, বড় ও সহজ চক্কর)",
+            "পায়ের পাতায় ওঠা – 20 বার (উঁচু হয়ে উঠুন, ধীরে নামুন — বসার পরে পায়ের সহজ কাজ)"
+          ],
+          cool_down: [
+            "সামনে ঝোঁকা – 30 সেকেন্ড (হাঁটু সামান্য বাঁকা, মাথা আলগা ঝুলতে দিন)",
+            "গভীর শ্বাস – 5টি ধীর শ্বাস (নাক দিয়ে নিন, ধীরে ছাড়ুন)"
+          ]
+        },
+        tip: "খুব সহজ লাগছে? মূল অংশটা আরেকবার করুন। আজ খুব ক্লান্ত? শুধু ওয়ার্ম-আপটুকু করুন — ঘাড় আর কাঁধের তিন মিনিটের কাজও লাভ।"
+      }
+    },
+
+    hostel_quick: {
+      "hi-IN": {
+        title: "हॉस्टल क्विक मूव",
+        tag: "छात्र",
+        goal: "छोटे कमरे में ऊर्जा और सही पोस्चर",
+        steps: {
+          warm_up: [
+            "एक जगह मार्च – 45 सेकंड (बाँहें हिलाएँ, घुटने कमर तक उठाएँ)",
+            "बाँहें झुलाना – 20 सेकंड (सामने क्रॉस करें, फिर चौड़ा खोलें)",
+            "आसान स्क्वाट – 10 बार (धीमी गति, बस पैरों को जगाने के लिए)"
+          ],
+          main: [
+            "स्क्वाट – 15 बार (पैर कंधे जितने चौड़े, कुर्सी पर बैठने जैसे पीछे जाएँ)",
+            "पुश-अप – 10–12 बार (घुटने ज़मीन पर भी ठीक है; हाथ कंधों के नीचे)",
+            "ग्लूट ब्रिज – 15 बार (एड़ियाँ पास रखें, ऊपर जाकर दबाएँ)",
+            "प्लैंक – 20–30 सेकंड (एक सीधी रेखा; कूल्हे झुकें तो रोक दें)",
+            "रिवर्स लंज – 8 प्रत्येक पैर (पीछे कदम रखें, पिछला घुटना नीचे; संतुलन के लिए बिस्तर पकड़ें)"
+          ],
+          cool_down: [
+            "बालासन – 40 सेकंड (एड़ियों पर बैठें, बाँहें आगे बढ़ाएँ, साँस लेते रहें)",
+            "धीमी साँस – 5 साँसें"
+          ]
+        },
+        tip: "जगह कम है या आवाज़ नहीं कर सकते? कूदने की जगह मार्च करें, और पुश-अप बिस्तर पर हाथ रखकर करें — ऊँची सतह आसान पड़ती है।"
+      },
+      "bn-IN": {
+        title: "হস্টেল কুইক মুভ",
+        tag: "ছাত্র",
+        goal: "ছোট ঘরে এনার্জি আর ভালো পশ্চার",
+        steps: {
+          warm_up: [
+            "এক জায়গায় মার্চ – 45 সেকেন্ড (হাত দোলান, হাঁটু কোমর পর্যন্ত তুলুন)",
+            "হাত দোলানো – 20 সেকেন্ড (সামনে ক্রস করুন, তারপর চওড়া করে খুলুন)",
+            "সহজ স্কোয়াট – 10 বার (ধীর গতিতে, শুধু পা জাগানোর জন্য)"
+          ],
+          main: [
+            "স্কোয়াট – 15 বার (পা কাঁধ-চওড়া, চেয়ারে বসার মতো পিছনে যান)",
+            "পুশ-আপ – 10–12 বার (হাঁটু মেঝেতে রাখলেও চলবে; হাত কাঁধের নিচে)",
+            "গ্লুট ব্রিজ – 15 বার (গোড়ালি কাছে রাখুন, উপরে গিয়ে চাপুন)",
+            "প্ল্যাঙ্ক – 20–30 সেকেন্ড (এক সরলরেখা; নিতম্ব ঝুলে গেলে থামুন)",
+            "রিভার্স লাঞ্জ – 8 প্রতি পায়ে (পিছনে পা দিন, পিছনের হাঁটু নামবে; ভারসাম্যের জন্য বিছানা ধরুন)"
+          ],
+          cool_down: [
+            "শিশু আসন – 40 সেকেন্ড (গোড়ালির উপর বসুন, হাত সামনে বাড়ান, শ্বাস নিন)",
+            "ধীর শ্বাস – 5টি শ্বাস"
+          ]
+        },
+        tip: "জায়গা কম বা শব্দ করা যাবে না? লাফানোর বদলে মার্চ করুন, আর বিছানায় হাত রেখে পুশ-আপ করুন — উঁচু জায়গা সহজ।"
+      }
+    },
+
+    full_energy: {
+      "hi-IN": {
+        title: "फ़ुल बॉडी एनर्जी",
+        tag: "पूरा शरीर",
+        goal: "सिर से पैर तक ताक़त और मन में सच्ची ताज़गी",
+        steps: {
+          warm_up: [
+            "एक जगह मार्च – 45 सेकंड (पहले 20 सेकंड के बाद बाँहें भी जोड़ें)",
+            "बाँहों के चक्कर – 30 सेकंड (पहले छोटे चक्कर, फिर बड़े)",
+            "कूल्हे खोलना – 30 सेकंड प्रत्येक ओर (घुटना ऊपर और बाहर उठाएँ, धीरे और संभालकर)"
+          ],
+          main: [
+            "स्क्वाट – 15 बार (पीछे बैठें, छाती ऊपर; पीछे कुर्सी रखी हो तो ठीक है)",
+            "पुश-अप – 12 बार (घुटने ज़मीन पर चलेंगे; हाथ मेज़ पर रखने से आसान हो जाता है)",
+            "वॉकिंग लंज – 8 प्रत्येक पैर (लंबा कदम, पिछला घुटना ज़मीन की ओर)",
+            "सुपरमैन होल्ड – 20 सेकंड (बाँहें और पैर कुछ सेंटीमीटर उठाएँ; गर्दन पर ज़ोर न डालें)",
+            "प्लैंक – 30 सेकंड (पेट कसें; कूल्हे गिरते ही रोक दें)",
+            "ग्लूट ब्रिज – 15 बार (ऊपर जाकर दबाएँ, धीरे नीचे आएँ)"
+          ],
+          cool_down: [
+            "हैमस्ट्रिंग स्ट्रेच – 30 सेकंड प्रत्येक ओर (पैर बिस्तर या कुर्सी पर, पीठ सीधी रखकर आगे झुकें)",
+            "छाती खोलना – 30 सेकंड (पीठ के पीछे हाथ बाँधें, छाती खोलें)",
+            "गहरी साँस – 6 धीमी साँसें"
+          ]
+        },
+        tip: "पहले हफ़्ते: हर मूव के बीच कुछ सेकंड रुकें। जब आसान लगने लगे, मूव को बिना रुके जोड़ें और मुख्य हिस्सा दो बार करें।"
+      },
+      "bn-IN": {
+        title: "ফুল বডি এনার্জি",
+        tag: "সারা শরীর",
+        goal: "মাথা থেকে পা পর্যন্ত শক্তি আর মন ভালো করা",
+        steps: {
+          warm_up: [
+            "এক জায়গায় মার্চ – 45 সেকেন্ড (প্রথম 20 সেকেন্ডের পরে হাতও যোগ করুন)",
+            "হাতের চক্কর – 30 সেকেন্ড (আগে ছোট চক্কর, তারপর বড়)",
+            "নিতম্ব খোলা – 30 সেকেন্ড প্রতি দিকে (হাঁটু উপরে ও বাইরে তুলুন, ধীরে ও সামলে)"
+          ],
+          main: [
+            "স্কোয়াট – 15 বার (পিছনে বসুন, বুক উঁচু; পিছনে চেয়ার থাকলেও চলবে)",
+            "পুশ-আপ – 12 বার (হাঁটু মেঝেতে রাখা চলবে; টেবিলে হাত রাখলে সহজ হয়)",
+            "ওয়াকিং লাঞ্জ – 8 প্রতি পায়ে (লম্বা পা ফেলুন, পিছনের হাঁটু মেঝের দিকে নামুক)",
+            "সুপারম্যান হোল্ড – 20 সেকেন্ড (হাত ও পা কয়েক সেন্টিমিটার তুলুন; ঘাড়ে চাপ দেবেন না)",
+            "প্ল্যাঙ্ক – 30 সেকেন্ড (পেট শক্ত করুন; নিতম্ব নেমে গেলেই থামুন)",
+            "গ্লুট ব্রিজ – 15 বার (উপরে গিয়ে চাপুন, ধীরে নামুন)"
+          ],
+          cool_down: [
+            "হ্যামস্ট্রিং স্ট্রেচ – 30 সেকেন্ড প্রতি দিকে (পা বিছানা বা চেয়ারে, পিঠ সোজা রেখে সামনে ঝুঁকুন)",
+            "বুক খোলা – 30 সেকেন্ড (পিঠের পিছনে হাত জড়ো করুন, বুক খুলুন)",
+            "গভীর শ্বাস – 6টি ধীর শ্বাস"
+          ]
+        },
+        tip: "প্রথম সপ্তাহ: প্রতিটি মুভের মাঝে কয়েক সেকেন্ড থামুন। সহজ লাগতে শুরু করলে মুভগুলি একসঙ্গে জুড়ুন আর মূল অংশ দুবার করুন।"
+      }
+    }
+  };
+
+  /* The English plan with its translated display strings laid over the top.
+     Never mutates the source, so switching away from a language and back
+     restores the English exactly. Structural fields (id, duration, step count)
+     always come from the source, never from the translation. */
+  function localizedDemoPlan(plan) {
+    const tr = DEMO_MOVE_TEXT[plan.id] && DEMO_MOVE_TEXT[plan.id][state.lang];
+    if (!tr) return plan;
+    const steps = {};
+    Object.keys(plan.steps).forEach(ph => {
+      const src = plan.steps[ph], loc = (tr.steps && tr.steps[ph]) || [];
+      // Per-step fallback: a half-finished phase renders the translated steps
+      // it has and English for the rest, instead of dropping a movement.
+      steps[ph] = src.map((s, i) => loc[i] || s);
+    });
+    return Object.assign({}, plan, tr, { id: plan.id, duration: plan.duration, steps: steps });
+  }
+
   const LS = {
     profile: "health.profile",
     lang: "health.lang",
@@ -168,6 +351,7 @@
     sex: localStorage.getItem(LS.sex) || "male",
     human: null,
     profiles: [],
+    archived: [],
     relations: [],
     pendingNew: false,
     region: null,
@@ -291,17 +475,10 @@ async function api(path, opts) {
   }
 
   /* ---- login gate --------------------------------------------------------
-     v1 is a device-local session, not an account system. There is no server
-     side to this: the session record is {method, email, ts} and nothing more.
-
-     The password is validated and then DROPPED. It is never written to
-     localStorage, hashed or otherwise — a hash sitting in a browser store is
-     still a credential to steal, and it buys nothing when no server ever
-     checks it. Anyone reading this later: do not "improve" this by persisting
-     it. Real auth means a real backend.
-
-     Family profile switching stays inside the app, after login: one account
-     per device, many people under it. */
+     Sessions are server-issued, opaque cookies. localStorage only records the
+     display mode for an offline refresh; it never holds a token or password.
+     Both email accounts and guests are local-first identities, and each owns
+     its own family profiles on this installation. */
 
   const SESSION_KEY = "health.session";
 
@@ -309,7 +486,7 @@ async function api(path, opts) {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
       const s = raw ? JSON.parse(raw) : null;
-      return (s && s.method) ? s : null;
+      return (s && (s.method === "email" || s.method === "guest")) ? s : null;
     } catch (e) { return null; }
   }
 
@@ -355,18 +532,15 @@ async function api(path, opts) {
   function onUnauthorized() {
     if (unauthorizedShown) return;
     unauthorizedShown = true;
-    // A guest has no session to expire. Telling them one lapsed, and throwing
-    // the whole login screen over a working demo, reads as a crash — when all
-    // that happened is they touched the one part that needs an account. Say
-    // that, leave them where they are, and let them carry on.
     const hadSession = !!state.session;
     clearSession();
     renderAuthButton();
     if (hadSession) {
       showLogin();
-      toast("Session expired — please sign in again.");
+      toast(t("session_expired", "Session expired — please sign in again."));
     } else {
-      toast("Saving this needs an account. Sign in from the top right — everything else works as a guest.");
+      toast(t("needs_account", "Saving this needs an account. Sign in from the top right — "
+                          + "everything else works as a guest."));
     }
     setTimeout(() => { unauthorizedShown = false; }, 3000);
   }
@@ -386,14 +560,26 @@ async function api(path, opts) {
     if (el) el.classList.add("hidden");
   }
 
-  function completeLogin(method, email) {
+  async function completeLogin(method, email) {
     setSession(method, email);
     hideLogin();
     renderAuthButton();
-    // The app booted behind the gate, so there is nothing to re-run — but the
-    // profile view may have been rendered before a session existed.
+    // The app can boot behind the gate. Reload the now-authorised profile list
+    // before opening onboarding, so a returning guest/email user lands on the
+    // family they already created rather than a duplicate blank profile.
+    await loadProfiles();
+    await ensureActiveUnlocked();
+    if (!state.profile) {
+      $("#welcomeModal").classList.remove("hidden");
+    } else {
+      fillProfileForm();
+      refreshLog();
+      refreshAppointments();
+    }
     renderContacts();
-    toast(method === "guest" ? "Signed in as guest" : "Signed in");
+    toast(method === "guest"
+      ? t("guest_started", "Guest session started")
+      : t("signed_in", "Signed in"));
   }
 
   async function signOut() {
@@ -418,15 +604,7 @@ async function api(path, opts) {
     clearRegionSelection();
     renderAuthButton();
     showLogin();
-    toast("Signed out");
-  }
-
-  /* Google and Apple are present so the shape of the screen is right, but they
-     do nothing. A button that fakes an OAuth round-trip and then hands out a
-     local session is worse than a disabled one: it teaches the user their
-     account is federated when it is not. */
-  function comingSoon(provider) {
-    toast(provider + " sign-in is not available yet — use Email or guest.");
+    toast(t("signed_out", "Signed out"));
   }
 
   /* Real sign-in. The password is posted once and never stored anywhere on the
@@ -434,22 +612,22 @@ async function api(path, opts) {
      read, so there is no token sitting in localStorage for an XSS to lift.
      Signup is attempted first; an already-registered email (409) falls through
      to login, so one form covers both without asking the user which they meant. */
-  async function submitEmailLogin(method) {
+  async function submitEmailLogin() {
     const email = ($("#loginEmail").value || "").trim();
     const pass = $("#loginPassword").value || "";
     if (!email || email.indexOf("@") < 1) {
-      loginError("Enter an email address.");
+      loginError(t("login_need_email", "Enter an email address."));
       $("#loginEmail").focus();
       return;
     }
     if (pass.length < 8) {
-      loginError("Password must be at least 8 characters.");
+      loginError(t("login_password_length", "Password must be at least 8 characters."));
       $("#loginPassword").focus();
       return;
     }
     loginError("");
     const btn = $("#loginSubmit");
-    if (btn) { btn.disabled = true; btn.textContent = "Signing in…"; }
+    if (btn) { btn.disabled = true; btn.textContent = t("login_working", "Continuing…"); }
     try {
       let res = await fetch("/api/auth/signup", {
         method: "POST", credentials: "same-origin",
@@ -465,19 +643,37 @@ async function api(path, opts) {
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        loginError(data.error || "Could not sign in.");
+        loginError(data.error || t("login_failed", "Could not sign in."));
         $("#loginPassword").focus();
         return;
       }
       if (data.adopted_profiles) {
-        toast("Adopted " + data.adopted_profiles + " existing profile(s) into this account.");
+        toast(tf("adopted_profiles", "Adopted {count} existing profile(s) into this account.",
+                { count: data.adopted_profiles }));
       }
-      completeLogin(method || "email", email);
+      await completeLogin("email", data.user && data.user.email ? data.user.email : email);
     } catch (e) {
-      loginError("Could not reach the server.");
+      loginError(t("login_unavailable", "Could not reach the server."));
     } finally {
       $("#loginPassword").value = "";       // never linger in the DOM
-      if (btn) { btn.disabled = false; btn.textContent = "Sign in"; }
+      if (btn) { btn.disabled = false; btn.textContent = t("login_continue", "Continue"); }
+    }
+  }
+
+  async function startGuestSession() {
+    const button = $("#loginGuest");
+    loginError("");
+    if (button) button.disabled = true;
+    try {
+      const data = await post("/api/auth/guest", {});
+      if (!data.user || data.user.kind !== "guest") {
+        throw new Error("Guest session was not created");
+      }
+      await completeLogin("guest", "");
+    } catch (e) {
+      loginError(t("guest_unavailable", "Could not start a guest session. Please try again."));
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
@@ -489,8 +685,8 @@ async function api(path, opts) {
     try {
       const res = await fetch("/api/auth/me", { credentials: "same-origin" });
       const data = await res.json();
-      if (data.user && data.user.email) {
-        state.session = setSession("email", data.user.email);
+      if (data.user && (data.user.kind === "email" || data.user.kind === "guest")) {
+        state.session = setSession(data.user.kind, data.user.email || "");
       } else {
         clearSession();
       }
@@ -503,35 +699,21 @@ async function api(path, opts) {
   function initAuth() {
     state.session = getSession();
 
-    $("#loginGoogle").addEventListener("click", () => comingSoon("Google"));
-    $("#loginApple").addEventListener("click", () => comingSoon("Apple"));
-
-    const openForm = (method) => {
-      state.loginMethod = method;
+    const openForm = () => {
       loginError("");
       $("#loginForm").classList.remove("hidden");
       $("#loginEmail").focus();
     };
-    $("#loginEmailBtn").addEventListener("click", () => openForm("email"));
-    $("#loginRapsie").addEventListener("click", () => openForm("rapsie"));
+    $("#loginEmailBtn").addEventListener("click", openForm);
 
-    $("#loginSubmit").addEventListener("click", () => submitEmailLogin(state.loginMethod));
+    $("#loginSubmit").addEventListener("click", submitEmailLogin);
     $("#loginForm").addEventListener("keydown", (ev) => {
       if (ev.key !== "Enter") return;
       if (ev.target.id === "loginEmail") { $("#loginPassword").focus(); return; }
-      if (ev.target.id === "loginPassword") submitEmailLogin(state.loginMethod);
+      if (ev.target.id === "loginPassword") submitEmailLogin();
     });
 
-    /* Guest is now genuinely account-less rather than a fake session. The body
-       map, triage, Calm, Move and emergency numbers are all public endpoints
-       and keep working; anything that stores personal records needs an account,
-       and those calls 401 into onUnauthorized(). Saying so up front beats
-       letting the Log tab fail with an error the user cannot interpret. */
-    $("#loginGuest").addEventListener("click", () => {
-      hideLogin();
-      renderAuthButton();
-      toast("Browsing as guest — sign in to save profiles and your health log.");
-    });
+    $("#loginGuest").addEventListener("click", startGuestSession);
     // Signed out, the same button is the only way back to the gate.
     $("#signOutBtn").addEventListener("click", () => {
       if (state.session) signOut();
@@ -550,7 +732,7 @@ async function api(path, opts) {
     // actually knows whether the session is still valid.
     if (!state.session) showLogin();
     else hideLogin();
-    syncSession().then((session) => {
+    return syncSession().then((session) => {
       renderAuthButton();
       if (session) hideLogin();
       else showLogin();
@@ -747,7 +929,7 @@ cached "self-care and monitor" shown to someone whose condition changed
     initTheme();
     initSimpleMode();
     initOffline();
-    initAuth();
+    const authReady = initAuth();
     initVoice();
     const splashDeadline = setTimeout(hideSplash, SPLASH_MAX_MS);
     try {
@@ -786,16 +968,21 @@ cached "self-care and monitor" shown to someone whose condition changed
     // Body is the tab the app opens on, and that first paint never goes through
     // showTab(), so the strip would sit empty until the user navigated away.
     refreshHealthQuote();
+    // Let /api/auth/me settle before asking for personal records. A session
+    // cookie can outlive localStorage (for example after a browser cleanup),
+    // so this avoids an avoidable 401 race on an otherwise valid guest/email
+    // session.
+    await authReady;
     await loadProfiles();
+    await ensureActiveUnlocked();
 
     // Pre-load emergency numbers for the current region so SOS is instant even offline.
     // Fire-and-forget; the cached copy is used if the request fails.
     loadEmergency().catch(() => {});
 
-    // Only prompt for a profile when there is an account to attach it to.
-    // Showing this to a guest was a dead end: they filled the form, pressed
-    // Save, and got "Sign in to continue" — the app asking for something it
-    // would then refuse to accept.
+    // Both email and guest sessions own local profiles. An unsigned visitor
+    // stays behind the login gate, so onboarding is only offered once a real
+    // session exists.
     if (!state.profile && state.session) {
       $("#welcomeModal").classList.remove("hidden");
     } else if (!state.profile) {
@@ -842,12 +1029,17 @@ cached "self-care and monitor" shown to someone whose condition changed
     if (splashName) splashName.textContent = b.word;
     const loginTitle = $("#loginTitle");
     if (loginTitle) loginTitle.textContent = b.word;
+    // These two carry {app}, so they cannot ride the [data-i18n] sweep — the
+    // brand word has to be substituted in. tf() reads state.ui, and callers
+    // refresh state.ui before calling here, so this picks up a language switch
+    // as well as a brand change.
     const welcome = $("#welcomeTitle");
-    if (welcome) welcome.textContent = "Welcome to " + b.word;
+    if (welcome) welcome.textContent = tf("welcome_title", "Welcome to {app}", { app: b.word });
     const blurb = $("#welcomeBlurb");
     if (blurb) {
-      blurb.textContent = b.word + " explains symptoms, flags what needs a doctor, " +
-        "and helps you prepare. It does not diagnose and does not replace medical care.";
+      blurb.textContent = tf("welcome_blurb",
+        "{app} explains symptoms, flags what needs a doctor, and helps you prepare. " +
+        "It does not diagnose and does not replace medical care.", { app: b.word });
     }
   }
 
@@ -953,7 +1145,7 @@ cached "self-care and monitor" shown to someone whose condition changed
     // Turning Simple mode on implies spoken answers: this mode exists for
     // people who find reading hard. Persisted, and they can switch it back off.
     if (next) setSpeakAnswers(true);
-    toast(next ? "Simple mode on" : "Simple mode off");
+    toast(next ? t("simple_on", "Simple mode on") : t("simple_off", "Simple mode off"));
     return next;
   }
 
@@ -978,7 +1170,7 @@ cached "self-care and monitor" shown to someone whose condition changed
     if (!state.profile || state.profile.relation !== "elder") return;
     try { localStorage.setItem(SIMPLE_ASKED_KEY, "1"); } catch (e) { /* storage off */ }
     setTimeout(function () {
-      toast("Tip: tap “Simple” for larger buttons and less text.");
+      toast(t("simple_tip", "Tip: tap “Simple” for larger buttons and less text."));
     }, 1200);
   }
 
@@ -1006,6 +1198,17 @@ cached "self-care and monitor" shown to someone whose condition changed
       const key = el.getAttribute("data-i18n-placeholder");
       if (state.ui[key]) el.placeholder = state.ui[key];
     });
+    // Icon-only and abbreviated controls carry their real name in title /
+    // aria-label. Leaving those English localises the button for people who can
+    // see it and leaves screen-reader users on the English string.
+    $$("[data-i18n-title]").forEach(el => {
+      const key = el.getAttribute("data-i18n-title");
+      if (state.ui[key]) el.title = state.ui[key];
+    });
+    $$("[data-i18n-aria]").forEach(el => {
+      const key = el.getAttribute("data-i18n-aria");
+      if (state.ui[key]) el.setAttribute("aria-label", state.ui[key]);
+    });
     // A language switch must change what is SPOKEN too, not just what is shown.
     // Anything mid-utterance is in the old language, so cut it.
     stopSpeaking();
@@ -1020,6 +1223,9 @@ cached "self-care and monitor" shown to someone whose condition changed
     // Contact views bake their strings into innerHTML, so rebuild them.
     if ($("#contactList")) renderContacts();
     if ($("#sosContacts")) renderSosContacts();
+    // Rewrites the welcome copy, which also carries {app}. Safe to call with no
+    // argument — it re-reads the brand already in state.
+    applyBrand();
 
     // The offline banner is written by JS on connectivity events only, so a
     // language change while it is already on screen left it in the old
@@ -1052,12 +1258,29 @@ cached "self-care and monitor" shown to someone whose condition changed
     // These views bake their strings into innerHTML, so they do not update from
     // applyLanguage()'s [data-i18n] sweep — they have to be rebuilt by hand.
     if (state.protocolList) renderProtocolGrid(state.protocolList);
+    // The three one-tap cards are built once at boot, so they need rebuilding
+    // by hand too — otherwise the open plan localises but the cards above it
+    // that you picked it from stay in the previous language.
+    if ($("#quickPlans")) renderQuickPlans(DEMO_MOVE_PLANS);
     if (state.plan) renderPlan(state.plan);
     else if (state.demoPlan) renderDemoPlan(state.demoPlan);
     if (state.protocol && !$("#playerCard").classList.contains("hidden")) {
       $("#breathCount").textContent = fmtMinutes(state.protocol.minutes);
       $("#playBtn").textContent = t("start", "Start");
     }
+    // Same reason: the PIN status line and the archived-members list are written
+    // by script, not carried on [data-i18n], so switching language left them in
+    // the previous one — the PIN sentence in particular sat in English under a
+    // fully translated heading.
+    renderPinZone();
+    renderArchiveZone();
+    // Care's empty/offline/error card and its search button bake their strings
+    // into innerHTML too. Re-render the card in place rather than re-searching:
+    // switching language is not a reason to spend a request, and the offline
+    // card in particular is shown precisely when that request would fail.
+    if (careStateShown) renderCareState(careStateShown);
+    const careBtn = $("#cSearch");
+    if (careBtn) setCareSearchBusy(careBtn.disabled);
     if (state.region) selectRegion(state.region, true);
   }
 
@@ -1262,6 +1485,47 @@ cached "self-care and monitor" shown to someone whose condition changed
     }
     $("#figFront").classList.toggle("hidden", side !== "front");
     $("#figBack").classList.toggle("hidden", side !== "back");
+  }
+
+  /* ---- fat-finger rescue for the SVG figure -------------------------------
+     Measured on a 390px phone: the SVG draws 332x608, and nine of the thirteen
+     front regions are under 44px on their short side — the foot is 23.5px, the
+     neck 27.6, the calf 27.6, the knee 29. The figure is already width-bound in
+     its column, so there is no room to scale the drawing up; the tap areas have
+     to grow instead of the artwork.
+
+     Rather than fatten every shape (which would either change the silhouette or
+     need a second invisible shape per region, 25 of them), a tap that lands on
+     nothing snaps to the nearest region within a radius. Effectively each region
+     owns the empty space closest to it, which is most of the figure's box: a
+     stick-thin arm on a 332px-wide canvas is surrounded by dead pixels, and a
+     thumb aimed at it that lands just outside used to do nothing at all.
+
+     Exact hits never reach this, so overlaps, stacking and desktop precision
+     are untouched. Distance is measured to each shape's box, so a miss beyond
+     the radius still does nothing and empty corners stay inert. */
+  function snapRadius() {
+    // Read live rather than cached: a tablet can switch between a finger and a
+    // stylus/trackpad mid-session. Coarse pointers get a thumb-sized radius;
+    // a mouse gets just enough to forgive a shaky click.
+    return matchMedia("(pointer: coarse)").matches ? 30 : 12;
+  }
+
+  function nearestRegion(svg, x, y) {
+    if (!(x || y)) return null;          // keyboard-synthesised click, no point
+    const limit = snapRadius();
+    let best = null, bestDist = Infinity;
+    $$(".rg", svg).forEach(g => {
+      for (const shape of g.children) {
+        const r = shape.getBoundingClientRect();
+        if (!r.width && !r.height) continue;          // hidden view
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        const d = Math.hypot(dx, dy);
+        if (d < bestDist) { bestDist = d; best = g; }
+      }
+    });
+    return bestDist <= limit ? best : null;
   }
 
   async function selectRegion(regionId, silent) {
@@ -1650,6 +1914,11 @@ html += '<div class="row">' +
     const ctx = el && el._rethink;
     if (!ctx || el.dataset.rethinking === "1") return;
 
+    // Same rule as send(): asking again supersedes the answer being read out.
+    // Without this the old reply keeps talking over the new one and only stops
+    // when the replacement cuts it off mid-word.
+    stopSpeaking();
+
     // Snapshot BEFORE disabling the button: `disabled` reflects to an attribute,
     // so capturing afterwards bakes it into the restored markup and the control
     // comes back permanently dead.
@@ -1724,6 +1993,12 @@ html += '<div class="row">' +
   const SPEAK_KEY = "health.speakAnswers";
   let recog = null;
 
+  /* Bumped by every stopSpeaking() and every new utterance. A reply still
+     waiting out its start delay re-checks this before it speaks, so turn 2 can
+     never be talked over by turn 1, and Stop kills a queued reply as well as a
+     playing one. Declared up here because stopSpeaking() reads it. */
+  let speakSeq = 0;
+
   function micStatus(msg, isError) {
     const el = $("#micStatus");
     if (!el) return;
@@ -1744,6 +2019,15 @@ html += '<div class="row">' +
       bodyBtn.classList.toggle("listening", !!on);
       bodyBtn.setAttribute("aria-pressed", on ? "true" : "false");
     }
+  }
+
+  /* Recognisers pad a phrase with a trailing full stop, and hand back a bare
+     "." or "," when they heard breath rather than words. Neither belongs in a
+     box the user is about to send to a triage engine. "?" and "!" are kept —
+     those carry meaning the user actually said. */
+  function cleanTranscript(s) {
+    const out = String(s || "").replace(/[\s.,;:।]+$/, "").trim();
+    return hasSpeakableContent(out) ? out : "";
   }
 
   function toggleMic() {
@@ -1776,10 +2060,14 @@ html += '<div class="row">' +
     setMicListening(true);
     micStatus(t("listening", "Listening…"));
 
-    let finalText = "";
+    /* ev.results is CUMULATIVE — it holds every result of this session, not
+       just the new one. Reading from ev.resultIndex and appending to a running
+       string double-counts any result the engine revises, which is how a second
+       or third phrase came back as "I have a headache I have a headache".
+       Rebuilding from index 0 each time is both shorter and correct. */
     recog.onresult = (ev) => {
-      let interim = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      let finalText = "", interim = "";
+      for (let i = 0; i < ev.results.length; i++) {
         const chunk = ev.results[i][0].transcript;
         if (ev.results[i].isFinal) finalText += chunk; else interim += chunk;
       }
@@ -1807,7 +2095,9 @@ html += '<div class="row">' +
       recog = null;
       setMicListening(false);
       // Transcript stays in the box; the user reads it and presses Send.
-      const typed = $("#chatInput").value.trim();
+      const input = $("#chatInput");
+      input.value = cleanTranscript(input.value);
+      const typed = input.value;
       if (typed && !$("#micStatus").classList.contains("is-error")) {
         micStatus("Check the text, then press Send.");
         $("#chatInput").focus();
@@ -1859,6 +2149,7 @@ html += '<div class="row">' +
   }
 
   function stopSpeaking() {
+    speakSeq++;               // invalidates any reply still waiting to start
     if (!speakSupported()) return;
     try { speechSynthesis.cancel(); } catch (e) { /* nothing playing */ }
     setStopSpeakVisible(false);
@@ -1981,32 +2272,109 @@ html += '<div class="row">' +
       .trim();
   }
 
-  /* True only if something is left that a voice can actually pronounce.
-     The character class is ASCII whitespace, digits and punctuation — every
-     Indic script falls outside it and therefore counts as speakable. */
+  /* True only if something is left that a voice can actually pronounce. The
+     class is ASCII whitespace, digits and punctuation, plus the few non-ASCII
+     marks that behave like punctuation — the danda that ends a Devanagari
+     sentence, ellipsis, dashes and smart quotes. Every actual script falls
+     outside it and therefore counts as speakable. */
   function hasSpeakableContent(s) {
-    return /[^\s\d!-\/:-@\[-`{-~]/.test(String(s || ""));
+    return /[^\s\d!-\/:-@\[-`{-~।॥–—‘’“”…•·]/
+      .test(String(s || ""));
+  }
+
+  /* A spinner label is not an answer. Nothing routes one into speech today, but
+     "Rethinking…" replaces a reply in the very same element it is read from, so
+     the guard belongs here rather than in a comment. Checked against the live
+     string pack, so it holds in Hindi and Bengali and not just English. */
+  const PROGRESS_KEYS = ["rethinking", "listening", "care_searching",
+                         "login_working", "sending", "thinking"];
+
+  function isProgressLabel(s) {
+    const norm = (x) => String(x || "").replace(/[\s.…]+$/, "").trim().toLowerCase();
+    const n = norm(s);
+    if (!n) return true;
+    if (/^(thinking|rethinking|loading|searching|sending|working|please wait)$/.test(n)) return true;
+    return PROGRESS_KEYS.some(k => state.ui && state.ui[k] && norm(state.ui[k]) === n);
+  }
+
+  /* The one gate every spoken string passes through. Returns "" for anything
+     not worth saying — an ellipsis, a run of punctuation, a loading label —
+     and callers read "" as "stay quiet". */
+  function ttsSafeText(text) {
+    const plain = sanitizeForSpeech(text).slice(0, 900);   // truncate, never loop
+    if (!plain || !hasSpeakableContent(plain)) return "";  // "…", "।।", ", , ,"
+    if (isProgressLabel(plain)) return "";
+    return plain;
+  }
+
+  /* Which language to SPEAK a string in — not the same question as which
+     language the app is showing. An offline or fallback answer comes back in
+     English while the UI is set to Hindi, and the reverse happens whenever a
+     pack falls back. A Hindi voice reading Latin letters, or an English voice
+     reading Devanagari, is exactly the "dot dot dot" in the bug report: the
+     voice pronounces only the ASCII punctuation it recognises.
+
+     Trust the script actually in the text. This chooses a voice and nothing
+     else — state.lang is never written here, so the UI language does not move. */
+  const SCRIPT_RANGES = [
+    ["deva", /[ऀ-ॿ]/, "hi-IN"],
+    ["beng", /[ঀ-৿]/, "bn-IN"],
+    ["guru", /[਀-੿]/, "pa-IN"],
+    ["gujr", /[઀-૿]/, "gu-IN"],
+    ["orya", /[଀-୿]/, "or-IN"],
+    ["taml", /[஀-௿]/, "ta-IN"],
+    ["telu", /[ఀ-౿]/, "te-IN"],
+    ["knda", /[ಀ-೿]/, "kn-IN"],
+    ["mlym", /[ഀ-ൿ]/, "ml-IN"],
+    ["arab", /[؀-ۿ]/, "ur-IN"],
+    ["latn", /[A-Za-z]/, "en-IN"],              // last: mixed text keeps its script
+  ];
+
+  // Devanagari is Hindi/Marathi/Nepali and Bengali is Bengali/Assamese, so the
+  // user's own locale wins whenever the script matches it — a Marathi session
+  // is not downgraded to hi-IN just because both use Devanagari.
+  const LANG_SCRIPT = {
+    hi: "deva", mr: "deva", ne: "deva", bn: "beng", as: "beng", pa: "guru",
+    gu: "gujr", or: "orya", ta: "taml", te: "telu", kn: "knda", ml: "mlym",
+    ur: "arab", ar: "arab",
+  };
+
+  function speechLangFor(text) {
+    const cur = state.lang || "en-IN";
+    const mine = LANG_SCRIPT[normLang(cur).split("-")[0]] || "latn";
+    // The danda and double danda live in the Devanagari block but end sentences
+    // in Bengali, Assamese and Punjabi too. Left in, a Bengali reply matches
+    // Devanagari on its final character and gets read by a Hindi voice.
+    const hit = SCRIPT_RANGES.find(entry => entry[1].test(text.replace(/[।॥]/g, " ")));
+    if (!hit || hit[0] === mine) return cur;    // same script — keep their locale
+    return hit[2];
   }
 
   function speakText(text, langCode) {
     if (!speakSupported()) return;               // silent no-op, never an error
-    const lang = langCode || state.lang;
-    const plain = sanitizeForSpeech(text).slice(0, 900);  // truncate, never loop
-
-    // If sanitising left only punctuation there is nothing worth saying, and
-    // saying it is exactly the failure being fixed.
-    if (!plain || !hasSpeakableContent(plain)) return;
+    const plain = ttsSafeText(text);
+    if (!plain) return;
+    const lang = langCode || speechLangFor(plain);
 
     stopSpeaking();                              // never overlap two utterances
+    const gen = speakSeq;                        // this utterance's claim
 
     const emit = () => {
+      if (gen !== speakSeq) return;              // superseded while we waited
+      const match = pickVoice(lang);
+      if (!match) {
+        warnMissingVoice(lang);
+        // With no voice for this script the engine falls back to its default,
+        // and an English default reading Devanagari pronounces nothing but the
+        // punctuation. Latin text is safe in any voice; anything else stays
+        // quiet, and the toast above says why.
+        if (/[^ -ɏ]/.test(plain)) return;
+      }
       let u;
       try { u = new SpeechSynthesisUtterance(plain); } catch (e) { return; }
       u.lang = lang;                             // always set, even with no voice match
       u.rate = 0.98;
-      const match = pickVoice(lang);
       if (match) u.voice = match;
-      else warnMissingVoice(lang);
       u.onend = () => setStopSpeakVisible(false);
       u.onerror = () => setStopSpeakVisible(false);
       try {
@@ -2017,13 +2385,13 @@ html += '<div class="row">' +
       }
     };
 
-    // Cold load: voices are not there yet. Give the engine one short beat to
-    // populate them rather than speaking Hindi with an English voice.
-    if (!voiceCache.length && !refreshVoices().length) {
-      setTimeout(function () { refreshVoices(); emit(); }, 250);
-      return;
-    }
-    emit();
+    // Two reasons never to speak in the same tick as the cancel above. On a
+    // cold load the voice list is still empty, and speaking then is how a Hindi
+    // reply gets an English voice. From turn 2 on, cancel() leaves the engine
+    // mid-teardown for a moment, and speaking into that window is how a reply
+    // comes back clipped or never starts at all.
+    const ready = voiceCache.length || refreshVoices().length;
+    setTimeout(function () { refreshVoices(); emit(); }, ready ? 60 : 250);
   }
 
   /* ------------------------------------------------------------------ *
@@ -2060,7 +2428,8 @@ html += '<div class="row">' +
     renderProtocolGrid(data.protocols.map(p => ({
       id: p.id, label: p.label, minutes: p.minutes, best_for: p.best_for,
     })));
-    toast("Picked " + data.protocols.length + " for you.");
+    toast(tf("protocols_picked", "Picked {count} for you.",
+              { count: data.protocols.length }));
   }
 
   async function openProtocol(id) {
@@ -2163,7 +2532,7 @@ html += '<div class="row">' +
     if (!wrap) return;
     if (!list || !list.length) return;
     $("#quickCard").classList.remove("hidden");
-    wrap.innerHTML = list.map(p =>
+    wrap.innerHTML = list.map(src => localizedDemoPlan(src)).map(p =>
       '<button type="button" class="quick-plan" data-plan="' + esc(p.id) + '">' +
       '<span class="qp-meta"><span class="qp-tag">' + esc(p.tag) + "</span>" +
       '<span class="qp-dur">' + esc(fmtMinutes(p.duration)) + "</span></span>" +
@@ -2178,9 +2547,13 @@ html += '<div class="row">' +
     $("#planOut").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function renderDemoPlan(plan) {
+  function renderDemoPlan(source) {
     state.plan = null;                       // not a server plan; no coaching/rules
-    state.demoPlan = plan;                   // re-render on language switch
+    // Store the English source, not the localised copy: a language switch
+    // re-renders from here, and re-localising an already-localised plan would
+    // pin it to whichever language it was first opened in.
+    state.demoPlan = source;
+    const plan = localizedDemoPlan(source);
     const phase = (title, items, cls) => {
       if (!items || !items.length) return "";
       return '<div class="session"><div class="session-head"><h3>' + esc(title) +
@@ -2260,7 +2633,10 @@ html += '<div class="row">' +
     const s = plan.summary;
     let html = '<div class="card"><h2>' + esc(t("weekly_plan", "Your week")) + "</h2>" +
       '<p class="muted">' + s.days_per_week + " " + esc(t("days", "days")) + " · " + esc(fmtMinutes(s.minutes_per_session)) +
-      " · " + esc(s.goal_label) + " · " + esc(s.equipment) + "</p>";
+      // goal_label and equipment_label arrive already translated by fitness.py;
+      // s.equipment is the raw id and is only the fallback for a stored plan
+      // generated before those labels existed.
+      " · " + esc(s.goal_label) + " · " + esc(s.equipment_label || s.equipment) + "</p>";
     if (plan.coaching) html += '<div class="msg bot" style="max-width:none;margin-top:10px">' + md(plan.coaching) + "</div>";
     html += "</div>";
 
@@ -2289,10 +2665,11 @@ html += '<div class="row">' +
       html += '<div class="section-title">' + esc(t("plan_notes_title", "For you specifically")) + '</div><ul class="list-plain">' +
         plan.notes.map(n => "<li>" + esc(n) + "</li>").join("") + "</ul>";
     }
-    // fitness.py sends this in English only. The i18n copy is a faithful
-    // translation of it — same four conditions — so preferring the localised
-    // string puts the warning in the reader's language without narrowing it.
-    // The server text stays the fallback if the key is ever missing.
+    // fitness.py now sends this already translated, but the local copy still
+    // wins: it is keyed to the language showing *right now*, whereas
+    // plan.disclaimer is frozen in whatever language the plan was built in.
+    // Both state the same four conditions — neither may be narrowed — so
+    // either one is safe to show, and the server text remains the fallback.
     html += '<p class="fineprint">' +
       esc(t("plan_disclaimer", plan.disclaimer || "")) + "</p></div>";
 
@@ -2306,6 +2683,7 @@ html += '<div class="row">' +
   function buildCareFilters() {
     const meta = state.boot.care;
     $("#careNotice").textContent = meta.notice;
+    $("#cSearch").textContent = t("care_search", "Find care");
     $("#cSpecialty").innerHTML = '<option value="">Any specialty</option>' +
       meta.specialties.map(s => '<option value="' + esc(s) + '">' + esc(s) + "</option>").join("");
     $("#cCity").innerHTML = '<option value="">Any city</option>' +
@@ -2314,66 +2692,163 @@ html += '<div class="row">' +
       meta.modes.map(m => '<option value="' + esc(m.id) + '">' + esc(m.label) + "</option>").join("");
   }
 
-async function loadProviders() {
-  if (isOffline()) {
-    document.querySelector("#providerList").innerHTML =
-      '<div class="card"><div class="offline-note">' +
-      esc(t("offline_care", "Finding clinics needs a network connection. " +
-                            "Your saved appointments and trusted contacts still work offline.")) +
-      "</div></div>";
-    return;
+  let careLoadSequence = 0;
+
+  function setCareSearchBusy(busy) {
+    const button = $("#cSearch");
+    if (!button) return;
+    button.disabled = busy;
+    button.textContent = busy
+      ? t("care_searching", "Searching…")
+      : t("care_search", "Find care");
   }
-  const specialty = ($("#cSpecialty") && $("#cSpecialty").value) || "";
-  const city = ($("#cCity") && $("#cCity").value) || "Kolkata";
-  const mode = ($("#cMode") && $("#cMode").value) || "";
 
-  // Live map panel (real nearby search inside Health)
-  const mapPanel = $("#liveMapPanel");
-  const mapFrame = $("#liveMapFrame");
-  const mapTitle = $("#liveMapTitle");
-  const gLink = $("#openGoogleMaps");
-  const aLink = $("#openAppleMaps");
+  function hideCareMap() {
+    const panel = $("#liveMapPanel");
+    const frame = $("#liveMapFrame");
+    if (panel) panel.hidden = true;
+    if (frame) frame.removeAttribute("src");
+  }
 
-  if (mapPanel && mapFrame) {
+  function showCareMap(specialty, city) {
+    const panel = $("#liveMapPanel");
+    const frame = $("#liveMapFrame");
+    if (!panel || !frame) return;
     const queryText = (specialty || "doctor") + " near " + (city || "Kolkata");
-    const q = encodeURIComponent(queryText);
-    mapPanel.style.display = "block";
-    if (mapTitle) mapTitle.textContent = "Live map: " + queryText;
-    mapFrame.src = "https://www.google.com/maps?q=" + q + "&output=embed";
-    if (gLink) gLink.href = "https://www.google.com/maps/search/?api=1&query=" + q;
-    if (aLink) aLink.href = "http://maps.apple.com/?q=" + q;
+    const query = encodeURIComponent(queryText);
+    const mapTitle = $("#liveMapTitle");
+    const google = $("#openGoogleMaps");
+    const apple = $("#openAppleMaps");
+    if (mapTitle) mapTitle.textContent = t("care_map_title", "Map: ") + queryText;
+    frame.src = "https://www.google.com/maps?q=" + query + "&output=embed";
+    if (google) google.href = "https://www.google.com/maps/search/?api=1&query=" + query;
+    if (apple) apple.href = "http://maps.apple.com/?q=" + query;
+    panel.hidden = false;
   }
 
-  const qs = new URLSearchParams({
-    specialty: specialty,
-    city: city,
-    mode: mode,
-  });
-  const data = await api("/api/care/providers?" + qs.toString());
-  if (!data.providers || !data.providers.length) {
-    $("#providerList").innerHTML =
-      '<div class="card"><p class="muted">' +
-      esc(t("no_results", "Nothing here yet.")) +
-      "</p></div>";
-    return;
+  /* Which state card is on screen, or "" when real results are. setLanguage()
+     reads it to re-render the card in the new language without re-running the
+     search — a language change should not spend a request. */
+  let careStateShown = "";
+
+  function renderCareState(kind) {
+    const list = $("#providerList");
+    if (!list) return;
+    careStateShown = kind;
+    const states = {
+      offline: {
+        icon: "⌁",
+        title: t("offline_care_title", "Care search is unavailable offline"),
+        body: t("offline_care", "Connect to search for clinics. Your saved appointment requests and trusted contacts are still available."),
+        action: "",
+      },
+      empty: {
+        icon: "⌕",
+        title: t("care_empty_title", "No matching care options"),
+        body: t("care_empty_body", "Try a different specialty, city, or visit type."),
+        action: '<button type="button" class="btn" data-care-reset>' +
+          esc(t("care_clear_filters", "Clear filters")) + "</button>",
+      },
+      error: {
+        icon: "!",
+        title: t("care_error_title", "Care search is unavailable right now"),
+        body: t("care_error_body", "We could not load care options. Please try again in a moment."),
+        action: '<button type="button" class="btn" data-care-retry>' +
+          esc(t("retry", "Try again")) + "</button>",
+      },
+    };
+    const stateCopy = states[kind] || states.error;
+    list.innerHTML =
+      '<section class="card care-state care-state--' + esc(kind) + '" role="status">' +
+        '<span class="care-state-icon" aria-hidden="true">' + stateCopy.icon + "</span>" +
+        '<div><h3>' + esc(stateCopy.title) + "</h3>" +
+        '<p>' + esc(stateCopy.body) + "</p>" + stateCopy.action + "</div>" +
+      "</section>";
   }
-  $("#providerList").innerHTML = data.providers.map((p) => {
-    const slots = (p.next_slots || []).slice(0, 6).map((s) =>
-      '<button class="slot" data-provider="' + esc(p.id) + '" data-slot="' + esc(s) + '">' +
-      esc(fmtSlot(s)) + "</button>"
-    ).join("") || '<span class="muted">No open slots in the next two weeks.</span>';
-    return (
-      '<div class="card"><div class="prov-name">' + esc(p.name) + "</div>" +
-      '<div class="prov-meta">' + esc(p.specialty) + " · " + esc(p.area || "") + ", " +
-      esc(p.city || "") + " · " + esc(p.fee || "") + "<br>" +
-      esc((p.languages || []).join(", ")) +
-      (p.note ? "<br><em>" + esc(p.note) + "</em>" : "") + "</div>" +
-      '<div class="slots">' + slots + "</div></div>"
-    );
-  }).join("");
-}
+
+  function careModeLabel(mode) {
+    const modes = ((state.boot && state.boot.care && state.boot.care.modes) || []);
+    const match = modes.find(item => item.id === mode);
+    return (match && match.label) || (mode === "in_person" ? "In person" : mode);
+  }
+
+  function renderProviderCard(provider, dataSource) {
+    const kind = provider.type === "clinic"
+      ? t("care_clinic", "Clinic")
+      : t("care_specialist", "Specialist");
+    const location = [provider.area, provider.city].filter(Boolean).join(", ") ||
+      t("care_location_unavailable", "Location not listed");
+    const modes = (provider.modes || []).map(careModeLabel).filter(Boolean);
+    const languages = (provider.languages || []).filter(Boolean);
+    const slots = (provider.next_slots || []).slice(0, 6).map((slot) =>
+      '<button type="button" class="slot" data-provider="' + esc(provider.id) +
+      '" data-slot="' + esc(slot) + '">' + esc(fmtSlot(slot)) + "</button>"
+    ).join("") || '<span class="care-no-slots">' +
+      esc(t("no_slots", "No open slots in the next two weeks.")) + "</span>";
+
+    return '<article class="card care-provider-card">' +
+      '<header class="care-provider-header"><div>' +
+        '<p class="care-provider-kind">' + esc(kind) + "</p>" +
+        '<h3 class="prov-name">' + esc(provider.name) + "</h3>" +
+        '<p class="care-provider-specialty">' + esc(provider.specialty) + "</p>" +
+      "</div>" +
+      (dataSource === "sample"
+        ? '<span class="care-sample-badge">' + esc(t("care_sample", "Sample listing")) + "</span>"
+        : "") +
+      "</header>" +
+      '<p class="care-provider-location"><span aria-hidden="true">⌖</span>' + esc(location) + "</p>" +
+      '<div class="care-provider-facts">' +
+        (provider.fee ? '<span>' + esc(provider.fee) + "</span>" : "") +
+        (modes.length ? '<span>' + esc(modes.join(" · ")) + "</span>" : "") +
+        (languages.length ? '<span>' + esc(languages.join(", ")) + "</span>" : "") +
+      "</div>" +
+      (provider.note ? '<p class="care-provider-note">' + esc(provider.note) + "</p>" : "") +
+      '<div class="care-provider-actions"><p>' +
+        esc(t("care_request_time", "Request a time")) + "</p>" +
+        '<div class="slots">' + slots + "</div></div>" +
+      "</article>";
+  }
+
+  async function loadProviders() {
+    const list = $("#providerList");
+    if (!list) return;
+    const requestId = ++careLoadSequence;
+    hideCareMap();
+    if (isOffline()) {
+      renderCareState("offline");
+      return;
+    }
+
+    const specialty = ($("#cSpecialty") && $("#cSpecialty").value) || "";
+    const city = ($("#cCity") && $("#cCity").value) || "Kolkata";
+    const mode = ($("#cMode") && $("#cMode").value) || "";
+    const query = new URLSearchParams({ specialty: specialty, city: city, mode: mode });
+    list.setAttribute("aria-busy", "true");
+    setCareSearchBusy(true);
+
+    try {
+      const data = await api("/api/care/providers?" + query.toString());
+      if (requestId !== careLoadSequence) return;
+      if (!data.providers || !data.providers.length) {
+        renderCareState("empty");
+        return;
+      }
+      careStateShown = "";          // real results replaced the state card
+      list.innerHTML = data.providers.map(provider =>
+        renderProviderCard(provider, state.boot.care.data_source || "sample")).join("");
+      showCareMap(specialty, city);
+    } catch (error) {
+      if (requestId !== careLoadSequence) return;
+      renderCareState(isOffline() || looksLikeNetworkError(error) ? "offline" : "error");
+    } finally {
+      if (requestId === careLoadSequence) {
+        list.setAttribute("aria-busy", "false");
+        setCareSearchBusy(false);
+      }
+    }
+  }
   async function bookSlot(providerId, slot) {
-    if (!state.profile) { toast("Set up your profile in the Log tab first."); showTab("log"); return; }
+    if (!state.profile) { toast(t("profile_setup_first", "Set up your profile in the Log tab first.")); showTab("log"); return; }
     const reason = prompt("Reason for the visit (optional):") || "";
     try {
       const data = await post("/api/care/book", {
@@ -2435,6 +2910,7 @@ async function loadProviders() {
     $("#pAge").value = state.profile.age_band || "adult";
     $("#pCity").value = state.profile.city || "";
     $("#profileHeading").textContent = "Hello, " + (state.profile.name || "there");
+    renderPinZone();
   }
 
   /* ---- family profiles -------------------------------------------------
@@ -2461,16 +2937,33 @@ async function loadProviders() {
   }
 
   async function loadProfiles() {
+    if (!state.session) {
+      state.profiles = [];
+      state.relations = [];
+      renderProfileSwitcher();
+      return;
+    }
     try {
       const data = await api("/api/profiles");
       state.profiles = data.profiles || [];
+      state.archived = data.archived || [];
       state.relations = data.relations || [];
     } catch (e) {
       // Endpoint unavailable — fall back to the one profile we already hold so
       // the switcher degrades to single-user rather than emptying itself.
       state.profiles = state.profile ? [state.profile] : [];
     }
-    // The cached profile may have been deleted since it was stored.
+    // Re-point at the freshly loaded row. state.profile is restored from
+    // localStorage at boot, so it predates pin_set/locked entirely — anything
+    // reading a lock off the cached copy would get an answer from before the
+    // PIN existed. Same object as the switcher's, so a later unlock shows up
+    // in both.
+    const fresh = state.profiles.find(p => p.id === activeProfileId());
+    if (fresh) state.profile = fresh;
+
+    renderArchiveZone();
+
+    // The cached profile may have been archived or deleted since it was stored.
     if (state.profile && !state.profiles.some(p => p.id === activeProfileId())) {
       state.profile = state.profiles[0] || null;
       if (state.profile) localStorage.setItem(LS.profile, JSON.stringify(state.profile));
@@ -2478,6 +2971,21 @@ async function loadProviders() {
       // Handed to a different member, so the figure has to follow them too.
       setSex(storedSex(activeProfileId()));
     }
+    renderProfileSwitcher();
+  }
+
+  /* A locked member stays locked across a new sign-in, so the app can boot with
+     one already selected. Ask once, here, rather than letting every
+     profile-scoped request answer 423 into an error card. Backing out falls
+     through to the first member that is not locked — an app that boots into a
+     dialog you cannot dismiss is worse than one that opens on someone else. */
+  async function ensureActiveUnlocked() {
+    const active = state.profiles.find(p => p.id === activeProfileId());
+    if (!active || !active.locked) return;
+    if (await unlockProfile(active)) return;
+    state.profile = state.profiles.find(p => !p.locked) || null;
+    if (state.profile) localStorage.setItem(LS.profile, JSON.stringify(state.profile));
+    else localStorage.removeItem(LS.profile);
     renderProfileSwitcher();
   }
 
@@ -2551,14 +3059,207 @@ async function loadProviders() {
            v("#pRelation") !== (p.relation || "self");
   }
 
+  /* ---- profile PIN --------------------------------------------------------
+     An optional lock on a family member's record, for the case this app is
+     actually used in: one phone, several people, and a teenager's symptom log
+     that is nobody else's business.
+
+     The PIN is verified by the server against a PBKDF2 hash — it is never held
+     in this file, never in localStorage, and never compared in script, because
+     a check that lives in the browser is a suggestion. `locked` arrives from
+     /api/profiles already resolved against the session, so the client only has
+     to decide when to ask, never whether the answer was right.
+
+     Three things are deliberately outside the lock: SOS national numbers,
+     trusted contacts, and chat. An emergency is the worst possible moment to
+     be asked for a PIN. */
+
+  let pinMode = "";          // unlock | set | change | remove
+  let pinProfile = null;
+  let pinResolve = null;
+
+  /* The PIN endpoints answer in English: server.py has no locale to read and
+     nothing sends it one. That is fine for a log line and wrong for a dialog —
+     "That PIN is not correct." is the single sentence a user is most likely to
+     meet here, and it was landing in English in the middle of otherwise
+     translated Hindi and Bengali copy.
+
+     So the handful of replies this dialog can actually produce are mapped back
+     to interface keys. Matching on the English text is the blunt part, but the
+     alternative is a locale round-trip for four strings. Anything unmapped
+     falls through unchanged, which is exactly what happened to every message
+     before, so a reworded server reply degrades to today's behaviour rather
+     than to a blank. */
+  const SERVER_MESSAGE_KEYS = {
+    "That PIN is not correct.":
+      ["pin_wrong", "That PIN is not correct."],
+    "PIN must be 4 to 6 digits.":
+      ["pin_format", "PIN must be 4 to 6 digits."],
+    "Your own profile cannot be locked.":
+      ["pin_self_blocked", "Your own profile cannot be locked."],
+    "Too many requests. Try again shortly.":
+      ["pin_too_many", "Too many tries. Wait a moment, then try again."],
+  };
+
+  function serverMessage(raw) {
+    const hit = SERVER_MESSAGE_KEYS[(raw || "").trim()];
+    return hit ? t(hit[0], hit[1]) : raw;
+  }
+
+  function pinError(msg) {
+    const el = $("#pinError");
+    if (!el) return;
+    if (!msg) { el.textContent = ""; el.classList.add("hidden"); return; }
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  function closePin(result) {
+    const el = $("#pinModal");
+    if (el) el.classList.add("hidden");
+    $("#pinCurrent").value = "";
+    $("#pinNew").value = "";
+    pinError("");
+    const done = pinResolve;
+    pinResolve = null;
+    pinMode = "";
+    pinProfile = null;
+    if (done) done(result);
+  }
+
+  /* Resolves true when the profile ends up open (or the change was saved),
+     false when the user backed out. Callers await it and act accordingly. */
+  function openPin(mode, profile) {
+    return new Promise((resolve) => {
+      if (pinResolve) { const stale = pinResolve; pinResolve = null; stale(false); }
+      pinMode = mode;
+      pinProfile = profile;
+      pinResolve = resolve;
+
+      const needCurrent = mode !== "set";
+      const needNew = mode === "set" || mode === "change";
+      const who = (profile && profile.name) || t("this_profile", "this profile");
+
+      $("#pinTitle").textContent =
+        mode === "unlock" ? t("pin_unlock_title", "Enter PIN")
+        : mode === "set" ? t("pin_set_title", "Set a PIN")
+        : mode === "change" ? t("pin_change_title", "Change PIN")
+        : t("pin_remove_title", "Remove PIN");
+      $("#pinWho").textContent =
+        mode === "unlock" ? tf("pin_unlock_who", "{name}'s record is locked.", { name: who })
+                          : who;
+      $("#pinCurrentRow").classList.toggle("hidden", !needCurrent);
+      $("#pinNewRow").classList.toggle("hidden", !needNew);
+      $("#pinOk").textContent =
+        mode === "unlock" ? t("pin_unlock_btn", "Unlock")
+        : mode === "remove" ? t("pin_remove_btn", "Remove PIN")
+        : t("save", "Save");
+      pinError("");
+      $("#pinCurrent").value = "";
+      $("#pinNew").value = "";
+      $("#pinModal").classList.remove("hidden");
+      const first = needCurrent ? $("#pinCurrent") : $("#pinNew");
+      if (first) first.focus();
+    });
+  }
+
+  async function submitPin() {
+    const mode = pinMode;
+    const p = pinProfile;
+    if (!p) { closePin(false); return; }
+    const current = $("#pinCurrent").value.trim();
+    const next = $("#pinNew").value.trim();
+    const needNew = mode === "set" || mode === "change";
+
+    if (mode !== "set" && !current) {
+      pinError(t("pin_need", "Enter the PIN."));
+      $("#pinCurrent").focus();
+      return;
+    }
+    if (needNew && !/^\d{4,6}$/.test(next)) {
+      pinError(t("pin_format", "PIN must be 4 to 6 digits."));
+      $("#pinNew").focus();
+      return;
+    }
+
+    const btn = $("#pinOk");
+    if (btn) btn.disabled = true;
+    try {
+      if (mode === "unlock") {
+        await post("/api/profile/unlock", { profile_id: p.id, pin: current });
+        p.locked = false;
+        closePin(true);
+        return;
+      }
+      await post("/api/profile/pin", {
+        profile_id: p.id,
+        pin: needNew ? next : "",
+        current_pin: current,
+      });
+      await loadProfiles();     // re-read pin_set / locked rather than guess
+      renderPinZone();
+      closePin(true);
+      toast(needNew ? t("pin_saved", "PIN saved") : t("pin_removed", "PIN removed"));
+    } catch (e) {
+      // A wrong PIN is the expected case, not a failure: say so plainly, leave
+      // the dialog open, and keep the profile exactly as locked as it was.
+      const raw = (e && e.message) || "";
+      pinError(/fetch|network|reach|timed out/i.test(raw)
+        ? friendlyError(e) : serverMessage(raw));
+      const field = mode === "set" ? $("#pinNew") : $("#pinCurrent");
+      if (field) { field.value = ""; field.focus(); }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  /* The PIN controls in profile settings. Hidden for 'self' — you cannot lock
+     yourself out of your own log — and while adding a member who has no row to
+     attach a PIN to yet. */
+  function renderPinZone() {
+    const zone = $("#pinZone");
+    if (!zone) return;
+    const p = state.profile;
+    const rel = ($("#pRelation") && $("#pRelation").value) || "self";
+    if (!p || state.pendingNew || rel === "self") {
+      zone.classList.add("hidden");
+      return;
+    }
+    zone.classList.remove("hidden");
+    const on = !!p.pin_set;
+    $("#pinState").textContent = on
+      ? tf("pin_on", "{name}'s log, plans and appointments ask for a PIN each session.",
+           { name: p.name || "" })
+      : t("pin_off", "No PIN. This member's record opens without one.");
+    $("#pinSetBtn").classList.toggle("hidden", on);
+    $("#pinChangeBtn").classList.toggle("hidden", !on);
+    $("#pinRemoveBtn").classList.toggle("hidden", !on);
+  }
+
+  /* Called wherever a locked profile is about to become the active one. */
+  async function unlockProfile(profile) {
+    return profile && profile.locked ? openPin("unlock", profile) : true;
+  }
+
   async function switchProfile(id) {
     const next = state.profiles.find(p => p.id === id);
     if (!next || next.id === activeProfileId()) { renderProfileSwitcher(); return; }
 
     if (profileFormIsDirty() &&
-        !confirm("You have unsaved edits in the profile form. Switch anyway?")) {
+        !confirm(t("unsaved_switch",
+            "You have unsaved edits in the profile form. Switch anyway?"))) {
       renderProfileSwitcher();   // put the select back where it was
       return;
+    }
+
+    // Before anything on screen changes: a cancelled unlock must leave the
+    // previous member's tab exactly as it was, not half-switched. The switcher
+    // is put back first because the browser has already moved the <select> to
+    // the locked member — leaving it there would show their name at the top of
+    // a screen still full of somebody else's record.
+    if (next.locked) {
+      renderProfileSwitcher();
+      if (!(await unlockProfile(next))) return;
     }
 
     state.profile = next;
@@ -2566,14 +3267,15 @@ async function loadProviders() {
     localStorage.setItem(LS.profile, JSON.stringify(next));
 
     await applyActiveProfile();
-    toast("Switched to " + next.name);
+    toast(tf("profile_switched", "Switched to {name}", { name: next.name }));
   }
 
   function beginNewProfile() {
     // Starting a new member wipes the form. If someone was mid-edit of the
     // current profile, ask before throwing their changes away.
     if (profileFormIsDirty() &&
-        !confirm("You have unsaved edits in the profile form. Start a new member anyway?")) {
+        !confirm(t("unsaved_new",
+            "You have unsaved edits in the profile form. Start a new member anyway?"))) {
       renderProfileSwitcher();
       return;
     }
@@ -2589,10 +3291,11 @@ async function loadProviders() {
     $("#pAge").value = "adult";
     $("#pRelation").value = "self";
     $("#profileHeading").textContent = "New family member";
+    renderPinZone();               // nothing to lock until the member is saved
     renderProfileSwitcher();
     showTab("log");
     $("#pName").focus();
-    toast("Fill in the details, then Save.");
+    toast(t("profile_fill_first", "Fill in the details, then Save."));
   }
 
   /* Abort an in-progress "add family member" (or an unsaved edit). This
@@ -2619,7 +3322,7 @@ async function loadProviders() {
     }
 
     renderProfileSwitcher();   // pendingNew is false, so this re-selects the active profile
-    toast("Cancelled");
+    toast(t("profile_cancelled", "Cancelled"));
   }
 
   /* ---- delete a family member -------------------------------------------
@@ -2627,18 +3330,35 @@ async function loadProviders() {
      the actual delete sits behind an explicit confirm, and a failed request
      leaves the profile completely untouched. */
 
-  function openDeleteConfirm() {
-    if (!state.profile) {
-      toast("No profile selected.");
-      return;
-    }
-    if (state.profiles.length <= 1) {
-      // Deleting the last profile would leave every request sending an empty
-      // profile_id, which reads as "logged out of your own device".
-      toast(t("del_last_error", "You cannot delete the only profile. Add another one first."));
-      return;
-    }
-    $("#deleteWho").textContent = state.profile.name || "This profile";
+  /* One dialog, two jobs. "archive" is what Remove Profile does to the active
+     member; "purge" is the irreversible one, reachable only from a row in the
+     archive. They are deliberately not two dialogs — the difference that
+     matters is the copy and the red callout, and keeping one dialog means the
+     focus handling and the error line cannot drift apart between them. */
+  let deleteMode = "archive";
+  let purgeTarget = null;
+
+  function showDeleteDialog(mode, name) {
+    deleteMode = mode;
+    const purge = mode === "purge";
+    $("#deleteTitle").textContent = purge
+      ? t("purge_confirm_title", "Delete permanently?")
+      : t("archive_confirm_title", "Remove this profile?");
+    $("#deleteWho").textContent = name || t("this_profile", "this profile");
+    const callout = $("#deleteCallout");
+    callout.textContent = purge
+      ? t("purge_confirm_body",
+          "This erases their health log, plans and appointment requests for good. "
+          + "It cannot be undone.")
+      : t("archive_confirm_body",
+          "They leave the profile switcher. Their logs, plans, appointments and PIN "
+          + "are kept, and you can restore them from profile settings.");
+    // The red treatment is the visual half of "stronger confirm"; archiving is
+    // reversible and must not borrow it.
+    callout.classList.toggle("callout-danger", purge);
+    $("#deleteConfirm").textContent = purge
+      ? t("purge_confirm_yes", "Yes, delete permanently")
+      : t("archive_confirm_yes", "Yes, remove");
     const err = $("#deleteError");
     err.textContent = "";
     err.classList.add("hidden");
@@ -2647,15 +3367,78 @@ async function loadProviders() {
     $("#deleteCancel").focus();   // default focus on the safe option
   }
 
+  function openDeleteConfirm() {
+    if (!state.profile) {
+      toast(t("profile_none_selected", "No profile selected."));
+      return;
+    }
+    if (state.profiles.length <= 1) {
+      // Deleting the last profile would leave every request sending an empty
+      // profile_id, which reads as "logged out of your own device".
+      toast(t("archive_last_error",
+              "You cannot remove the only profile. Add another one first."));
+      return;
+    }
+    purgeTarget = null;
+    showDeleteDialog("archive", state.profile.name || "");
+  }
+
+  /* Only ever called with a row from state.archived, so an active profile has
+     no route to this dialog. The server enforces the same rule independently. */
+  function openPurgeConfirm(id) {
+    const victim = (state.archived || []).find(p => p.id === id);
+    if (!victim) return;
+    purgeTarget = victim;
+    showDeleteDialog("purge", victim.name || "");
+  }
+
   function closeDeleteConfirm() {
     $("#deleteModal").classList.add("hidden");
+    purgeTarget = null;
+    deleteMode = "archive";
     // Focus does not get left on a hidden dialog — a keyboard or screen-reader
     // user lands back on the control they opened it from.
     const back = $("#pDelete");
     if (back) back.focus();
   }
 
+  /* Everything this browser holds about a profile, keyed by its id. Only the
+     purge path calls it: archiving keeps these so Restore hands the member back
+     with their trusted contacts and body-model choice intact. There is no
+     client-side unlock key to clear — a PIN unlock lives in server memory,
+     keyed by session, and the purge endpoint drops it there. */
+  function forgetProfileLocalData(id) {
+    try {
+      localStorage.removeItem(contactsKey(id));
+      localStorage.removeItem(sexKey(id));
+    } catch (e) { /* storage disabled — nothing was stored to begin with */ }
+  }
+
+  async function confirmPurgeProfile() {
+    const victim = purgeTarget;
+    if (!victim) { closeDeleteConfirm(); return; }
+    const btn = $("#deleteConfirm");
+    const err = $("#deleteError");
+    btn.disabled = true;
+    err.classList.add("hidden");
+    try {
+      await post("/api/profile/purge", { profile_id: victim.id });
+    } catch (e) {
+      console.warn("purge profile failed:", e);
+      err.textContent = friendlyError(e);
+      err.classList.remove("hidden");
+      btn.disabled = false;
+      return;                       // nothing deleted, dialog stays open
+    }
+    forgetProfileLocalData(victim.id);
+    await loadProfiles();           // the archive row goes here
+    closeDeleteConfirm();
+    toast(tf("profile_purged", "Deleted {name} permanently",
+             { name: victim.name || t("your_name", "Name") }));
+  }
+
   async function confirmDeleteProfile() {
+    if (deleteMode === "purge") { await confirmPurgeProfile(); return; }
     const victim = state.profile;
     if (!victim) { closeDeleteConfirm(); return; }
 
@@ -2674,19 +3457,14 @@ async function loadProviders() {
       return;                       // nothing deleted, modal stays open
     }
 
-    // Delete the local data too. The server drops entries, plans and
-    // appointments, but trusted contacts live only in this browser — leaving
-    // them behind means a deleted family member's phone numbers survive the
-    // deletion, invisible in the UI and impossible to remove from it.
-    // Same for the body-model choice: a per-profile key for a profile that no
-    // longer exists is an orphan nothing can ever read or clear.
-    try {
-      localStorage.removeItem(contactsKey(victim.id));
-      localStorage.removeItem(sexKey(victim.id));
-    } catch (e) { /* storage disabled — nothing was stored to begin with */ }
+    // Trusted contacts and the body-model choice are deliberately KEPT. They
+    // live only in this browser, and the server now archives rather than
+    // deletes — so wiping them here would make Restore hand back a member
+    // whose emergency contacts had silently vanished. They stay keyed to the
+    // same profile id, which is the id the archived row still has.
 
     // Hand over to a survivor before reloading, so no render happens against a
-    // profile id that no longer exists.
+    // profile id that is no longer active.
     const survivor = state.profiles.find(p => p.id !== victim.id) || null;
     state.profile = survivor;
     if (survivor) localStorage.setItem(LS.profile, JSON.stringify(survivor));
@@ -2700,7 +3478,51 @@ async function loadProviders() {
     await loadProfiles();
     await applyActiveProfile();
     closeDeleteConfirm();
-    toast("Deleted " + (victim.name || "profile"));
+    toast(tf("profile_archived", "Archived {name} — restore from profile settings",
+              { name: victim.name || t("your_name", "Name") }));
+  }
+
+  /* ---- archived members --------------------------------------------------
+     The other half of soft delete. Without somewhere to see them, an archive
+     is just a delete that lies about being reversible. */
+
+  async function restoreProfile(id) {
+    const who = (state.archived || []).find(p => p.id === id);
+    try {
+      await post("/api/profile/restore", { profile_id: id });
+    } catch (e) {
+      toast(friendlyError(e));
+      return;
+    }
+    await loadProfiles();
+    renderProfileSwitcher();
+    toast(tf("profile_restored", "Restored {name}",
+              { name: (who && who.name) || t("your_name", "Name") }));
+  }
+
+  function renderArchiveZone() {
+    const zone = $("#archiveZone");
+    if (!zone) return;
+    const list = state.archived || [];
+    // Hidden entirely when there is nothing archived: an empty "Archived
+    // members" heading on every family's settings reads as a feature they are
+    // failing to use.
+    zone.classList.toggle("hidden", list.length === 0);
+    const out = $("#archiveList");
+    if (!out) return;
+    out.innerHTML = list.map(p =>
+      '<div class="archive-row">' +
+        '<span class="archive-name">' + (RELATION_ICON[p.relation] || "👤") +
+          " " + esc(p.name) + "</span>" +
+        (p.pin_set ? '<span class="archive-pin" title="Still PIN protected">🔒</span>' : "") +
+        '<button type="button" class="btn" data-restore="' + esc(p.id) + '">' +
+          esc(t("restore", "Restore")) + "</button>" +
+        // Permanent delete lives here and only here: the archive is the one
+        // place a member is already out of the way, so an irreversible control
+        // beside them cannot be hit while reaching for something else.
+        '<button type="button" class="btn-cancel archive-purge" data-purge="' +
+          esc(p.id) + '">' + esc(t("purge_btn", "Delete permanently")) + "</button>" +
+      "</div>").join("");
   }
 
   async function saveProfile(extra) {
@@ -2714,7 +3536,7 @@ async function loadProviders() {
     // symptom logs were filed under whichever one was active, because the
     // switcher had no way to tell them apart.
     if (creating && !name) {
-      toast("Enter a name for the new family member.");
+      toast(t("profile_need_name", "Enter a name for the new family member."));
       $("#pName").focus();
       return;
     }
@@ -2759,7 +3581,7 @@ async function loadProviders() {
   }
 
   async function addLogEntry(kind, summary, region) {
-    if (!state.profile) { toast("Set up your profile first."); showTab("log"); return; }
+    if (!state.profile) { toast(t("profile_setup_first", "Set up your profile in the Log tab first.")); showTab("log"); return; }
     await post("/api/log", {
       profile_id: activeProfileId(),
       kind: kind,
@@ -3197,7 +4019,9 @@ async function loadProviders() {
 
     $$(".figure").forEach(svg => {
       svg.addEventListener("click", (ev) => {
-        const g = ev.target.closest(".rg");
+        // An exact hit always wins, so document order and z-stacking still
+        // decide overlaps exactly as before — this only rescues a miss.
+        const g = ev.target.closest(".rg") || nearestRegion(svg, ev.clientX, ev.clientY);
         if (g) selectRegion(g.dataset.region);
       });
       svg.addEventListener("keydown", (ev) => {
@@ -3252,7 +4076,7 @@ async function loadProviders() {
     $("#imgInput").addEventListener("change", (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) { toast("Image too large (max 5 MB)."); return; }
+      if (file.size > 5 * 1024 * 1024) { toast(t("image_too_large", "Image too large (max 5 MB).")); return; }
       const reader = new FileReader();
       reader.onload = () => {
         state.image = reader.result;
@@ -3296,6 +4120,19 @@ async function loadProviders() {
 
     $("#cSearch").addEventListener("click", loadProviders);
     $("#providerList").addEventListener("click", (ev) => {
+      const reset = ev.target.closest("[data-care-reset]");
+      if (reset) {
+        ["#cSpecialty", "#cCity", "#cMode"].forEach((selector) => {
+          const control = $(selector);
+          if (control) control.value = "";
+        });
+        loadProviders();
+        return;
+      }
+      if (ev.target.closest("[data-care-retry]")) {
+        loadProviders();
+        return;
+      }
       const slot = ev.target.closest("[data-slot]");
       if (slot) bookSlot(slot.dataset.provider, slot.dataset.slot);
     });
@@ -3311,11 +4148,11 @@ async function loadProviders() {
 
     $("#profileSwitch").addEventListener("change", (ev) => {
       if (ev.target.value === "__new") {
-        // Guests cannot own profiles — the server 401s. Say so and put the
-        // gate in front of them rather than letting a Save fail later with a
-        // message they cannot act on.
+        // A profile always belongs to a real local session: guest or email.
+        // Keep the gate in front of genuinely unsigned visitors rather than
+        // letting a Save fail later with a message they cannot act on.
         if (!state.session) {
-          toast("Sign in to add a family member.");
+          toast(t("signin_to_add", "Sign in to add a family member."));
           renderProfileSwitcher();
           showLogin();
           return;
@@ -3328,6 +4165,28 @@ async function loadProviders() {
     $("#pSave").addEventListener("click", () => saveProfile());
     $("#pCancel").addEventListener("click", cancelProfileEdit);
     $("#pDelete").addEventListener("click", openDeleteConfirm);
+
+    // The PIN controls only make sense for someone other than yourself, so the
+    // zone follows the relationship dropdown as it changes, not just on load.
+    $("#pRelation").addEventListener("change", renderPinZone);
+    // Delegated: the list is re-rendered on every profile load, so per-button
+    // listeners would have to be rebound each time.
+    $("#archiveList").addEventListener("click", (ev) => {
+      const restoreBtn = ev.target.closest("[data-restore]");
+      if (restoreBtn) { restoreProfile(restoreBtn.dataset.restore); return; }
+      const purgeBtn = ev.target.closest("[data-purge]");
+      if (purgeBtn) openPurgeConfirm(purgeBtn.dataset.purge);
+    });
+    $("#pinSetBtn").addEventListener("click", () => openPin("set", state.profile));
+    $("#pinChangeBtn").addEventListener("click", () => openPin("change", state.profile));
+    $("#pinRemoveBtn").addEventListener("click", () => openPin("remove", state.profile));
+    $("#pinSosBtn").addEventListener("click", openSos);
+    $("#pinOk").addEventListener("click", submitPin);
+    $("#pinCancel").addEventListener("click", () => closePin(false));
+    $("#pinModal").addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") submitPin();
+      if (ev.key === "Escape") closePin(false);
+    });
     $("#cAdd").addEventListener("click", addContact);
     $("#cPhone").addEventListener("keydown", (ev) => { if (ev.key === "Enter") addContact(); });
     $("#cName").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("#cPhone").focus(); });
@@ -3385,6 +4244,11 @@ async function loadProviders() {
       $("#langSelect").value = code;
       $("#pName").value = $("#wName").value.trim() || "Guest";
       $("#pRole").value = $("#wRole").value;
+      // Onboarding always creates *you*. Without this the dropdown keeps
+      // whatever the previously cached profile left in it, so signing out and
+      // starting a guest session filed your own record as "elder" — and a
+      // non-self relation is exactly what makes a profile PIN-lockable.
+      $("#pRelation").value = "self";
       await saveProfile();
       $("#welcomeModal").classList.add("hidden");
       refreshLog();
@@ -3415,4 +4279,26 @@ async function loadProviders() {
   }
 
   document.addEventListener("DOMContentLoaded", boot);
+
+  /* Service worker registration. This lived in an inline <script> in
+     index.html, where Content-Security-Policy script-src 'self' blocked it —
+     so it never ran and the offline cache was never populated. Registering
+     from this file works because app.js is same-origin.
+
+     Registered from "/sw.js", not "/static/sw.js". A worker's default scope is
+     the directory it is served from, so the old path scoped it to /static/ —
+     which never controls "/", the very document offline mode exists to serve.
+     It installed and populated a cache that was then never read from. The
+     server already answers /sw.js with the same file (_serve_static resolves a
+     bare filename straight into static/), so this is a scope fix, not a move,
+     and it needs no Service-Worker-Allowed header.
+
+     Failure stays silent on purpose: no service worker means no offline
+     cache, which is a degraded app, not a broken one. The ready-made Move
+     plans and the SOS numbers are already inline in the page. */
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
 })();

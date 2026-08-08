@@ -1,0 +1,108 @@
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e4]:
+      - strong [ref=e5]: Health
+      - generic [ref=e6]: Health guidance in your language
+    - generic [ref=e7]:
+      - generic [ref=e8]: Active profile
+      - combobox "Active profile" [ref=e9]:
+        - option "🙋 Meera"
+        - option "🧓 Dadi" [selected]
+        - option "＋ Add family member"
+      - generic [ref=e10]: Language
+      - combobox "Language" [ref=e11]:
+        - option "English" [selected]
+        - option "हिन्दी · Hindi"
+        - option "বাংলা · Bengali"
+        - option "தமிழ் · Tamil"
+        - option "తెలుగు · Telugu"
+        - option "मराठी · Marathi"
+        - option "ગુજરાતી · Gujarati"
+        - option "ಕನ್ನಡ · Kannada"
+        - option "മലയാളം · Malayalam"
+        - option "ਪੰਜਾਬੀ · Punjabi"
+        - option "ଓଡ଼ିଆ · Odia"
+        - option "অসমীয়া · Assamese"
+        - option "اردو · Urdu"
+        - option "नेपाली · Nepali"
+        - option "العربية · Arabic"
+        - option "Español · Spanish"
+        - option "Français · French"
+      - button "Toggle theme" [pressed] [ref=e12] [cursor=pointer]: ☾
+      - button "Simple mode" [ref=e13] [cursor=pointer]: Simple
+      - button "Sign out" [ref=e14] [cursor=pointer]
+      - button "Emergency numbers" [ref=e15] [cursor=pointer]: SOS
+  - tablist [ref=e16]:
+    - tab "Body map" [ref=e17] [cursor=pointer]:
+      - generic [ref=e18]: 🧍
+    - tab "Ask" [ref=e20] [cursor=pointer]:
+      - generic [ref=e21]: 💬
+    - tab "Calm" [ref=e23] [cursor=pointer]:
+      - generic [ref=e24]: 🌊
+    - tab "Move" [ref=e26] [cursor=pointer]:
+      - generic [ref=e27]: 🏃
+    - tab "Care" [ref=e29] [cursor=pointer]:
+      - generic [ref=e30]: 🏥
+    - tab "Log" [ref=e32] [cursor=pointer]:
+      - generic [ref=e33]: 📓
+  - main [ref=e35]:
+    - generic [ref=e61]:
+      - generic [ref=e62]:
+        - heading "Hello, Dadi" [level=2] [ref=e63]
+        - generic [ref=e64]:
+          - generic [ref=e65]:
+            - generic [ref=e66]: Your name
+            - textbox "Your name" [ref=e67]:
+              - /placeholder: Name
+              - text: Dadi
+          - generic [ref=e68]:
+            - text: You are
+            - combobox "You are" [ref=e69]:
+              - option "Student" [selected]
+              - option "Working"
+              - option "Other"
+          - generic [ref=e70]:
+            - text: Relationship
+            - combobox "Relationship" [ref=e71]:
+              - option "Myself"
+              - option "Parent"
+              - option "Child"
+              - option "Elder" [selected]
+          - generic [ref=e72]:
+            - text: Age band
+            - combobox "Age band" [ref=e73]:
+              - option "Under 18"
+              - option "18–59" [selected]
+              - option "60+"
+          - generic [ref=e74]:
+            - text: City
+            - textbox "City" [ref=e75]
+        - generic [ref=e76]:
+          - button "Save" [active] [ref=e77] [cursor=pointer]
+          - button "Cancel" [ref=e78] [cursor=pointer]
+        - paragraph [ref=e79]: Stored on this machine only, in a local SQLite file. Your account never leaves this device and nothing is synced to a server.
+        - generic [ref=e80]:
+          - heading "Trusted contacts (max 3)" [level=3] [ref=e81]
+          - paragraph [ref=e83]: No trusted contacts yet
+          - generic [ref=e84]:
+            - textbox "Contact name" [ref=e85]:
+              - /placeholder: Name
+            - textbox "Contact phone number" [ref=e86]:
+              - /placeholder: Phone number
+            - button "Add trusted contact" [ref=e87] [cursor=pointer]
+          - paragraph [ref=e88]: Saved in this browser only, for this profile. Health will not call automatically — you tap to dial.
+        - button "Delete Profile" [ref=e90] [cursor=pointer]
+      - generic [ref=e91]:
+        - heading "Add a note" [level=2] [ref=e92]
+        - generic [ref=e93]:
+          - textbox "e.g. headache after 4h of screens, mild" [ref=e94]
+          - combobox [ref=e95]:
+            - option "Symptom" [selected]
+            - option "Mood"
+            - option "Routine"
+            - option "Note"
+          - button "Add" [ref=e96] [cursor=pointer]
+      - generic [ref=e97]:
+        - heading "History" [level=2] [ref=e98]
+        - paragraph [ref=e100]: Nothing here yet.
+  - generic [ref=e101]: Added Dadi to this family
