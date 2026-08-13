@@ -16,6 +16,8 @@ Do not expose this to a network you do not control.
 """
 
 import argparse
+import base64
+import hashlib
 import json
 import logging
 import mimetypes
@@ -31,7 +33,7 @@ from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
@@ -161,6 +163,7 @@ _STR, _INT, _BOOL, _LIST, _DICT = "str", "int", "bool", "list", "dict"
 BODY_SCHEMAS: Dict[Tuple[str, str], Dict[str, Tuple[str, Optional[int]]]] = {
     ("POST", "/api/auth/signup"): {"email": (_STR, 254), "password": (_STR, 200)},
     ("POST", "/api/auth/login"): {"email": (_STR, 254), "password": (_STR, 200)},
+    ("POST", "/api/auth/oauth/start"): {"provider": (_STR, 20)},
     ("POST", "/api/profile"): {
         "id": (_STR, 40), "name": (_STR, 60), "role": (_STR, 20),
         "age_band": (_STR, 20), "language": (_STR, 12), "city": (_STR, 60),
@@ -256,7 +259,11 @@ RL_LIMITS = {
 # /api/health joins the exempt set: a monitor polling it must never be the
 # reason the app looks unhealthy.
 RL_EXEMPT = {"/api/emergency", "/api/triage", "/api/health"}
-RL_MODEL_PATHS = {"/api/chat", "/api/region", "/api/wellness/suggest"}
+# /api/care/providers joins these not because it costs us money but because it
+# can reach out to Overpass, a free community service — 20/min is the polite
+# ceiling, and far more than a person tapping "Find care" will ever need.
+RL_MODEL_PATHS = {"/api/chat", "/api/region", "/api/wellness/suggest",
+                  "/api/care/providers"}
 # Login and signup get their own, much tighter budget. A password guess costs
 # the attacker one request and costs us a 250ms PBKDF2 verification, so the
 # generic write limit would allow both a feasible brute force and a cheap CPU
@@ -266,6 +273,7 @@ RL_MODEL_PATHS = {"/api/chat", "/api/region", "/api/wellness/suggest"}
 # The unlock endpoint shares the credential budget for exactly that reason; it
 # is the only thing standing between a guess and a family member's health log.
 RL_AUTH_PATHS = {"/api/auth/guest", "/api/auth/login", "/api/auth/signup",
+                 "/api/auth/oauth/start", "/api/auth/oauth/callback",
                  "/api/profile/unlock", "/api/profile/pin"}
 
 _rl_hits: Dict[Tuple[str, str], deque] = defaultdict(deque)
@@ -333,6 +341,7 @@ PUBLIC_PATHS = {
     "/api/bootstrap", "/api/ui", "/api/emergency", "/api/triage", "/api/region",
     "/api/wellness", "/api/care/providers", "/api/chat",
     "/api/auth/guest", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me",
+    "/api/auth/oauth/start", "/api/auth/oauth/callback",
     "/api/health",
 }
 
@@ -401,6 +410,173 @@ def _auth_user(user: Dict[str, Any]) -> Dict[str, Any]:
         "kind": kind,
         "email": user.get("email", "") if kind == "email" else "",
     }
+
+
+# ---------------------------------------------------------------------------
+# Third-party sign-in — scaffold only
+#
+# What exists: provider discovery, and a start endpoint that builds a real
+# authorization URL with state + PKCE when credentials are configured.
+#
+# What does NOT exist, deliberately: the callback. It answers 501 and can never
+# mint a session. A half-finished OAuth callback that trusts whatever comes back
+# from the redirect is not a smaller feature than a finished one — it is an
+# authentication bypass, and on this app it would hand over a family's health
+# log. Until the code exchange and ID-token verification are written, there is
+# no third-party path to a session at all.
+#
+# Environment variables, both required per provider before its button lights up.
+# The secret is part of the test because a client id alone cannot complete a
+# code exchange; enabling on the id alone lights a button that always dead-ends:
+#
+#   HEALTH_GOOGLE_CLIENT_ID / HEALTH_GOOGLE_CLIENT_SECRET
+#   HEALTH_APPLE_CLIENT_ID  / HEALTH_APPLE_CLIENT_SECRET
+#   HEALTH_RAPSIE_CLIENT_ID / HEALTH_RAPSIE_CLIENT_SECRET
+#   HEALTH_RAPSIE_AUTH_URL  / HEALTH_RAPSIE_TOKEN_URL   (no public issuer yet)
+#   HEALTH_OAUTH_REDIRECT_BASE  — public origin, e.g. https://health.example.com
+#
+# The redirect_uri is built here from REDIRECT_BASE plus a fixed path and is
+# never read from the request. That is the whole open-redirect defence: there is
+# no caller-supplied URL anywhere in this flow to poison.
+# ---------------------------------------------------------------------------
+
+OAUTH_REDIRECT_PATH = "/api/auth/oauth/callback"
+
+_OAUTH_PROVIDERS: Dict[str, Dict[str, str]] = {
+    "google": {
+        "env": "HEALTH_GOOGLE",
+        "label_key": "login_google",
+        "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
+        "scope": "openid email",
+    },
+    "apple": {
+        "env": "HEALTH_APPLE",
+        "label_key": "login_apple",
+        "authorize": "https://appleid.apple.com/auth/authorize",
+        "scope": "openid email",
+    },
+    "rapsie": {
+        "env": "HEALTH_RAPSIE",
+        "label_key": "login_rapsie",
+        "authorize": os.getenv("HEALTH_RAPSIE_AUTH_URL", "").strip(),
+        "scope": "openid email",
+    },
+}
+
+
+def _oauth_redirect_base() -> str:
+    """The public origin, or "" if it is missing or not a plain http(s) origin.
+
+    Validated rather than trusted: a stray value in the environment is the one
+    way a redirect could still end up somewhere unintended, given that no
+    caller-supplied URL is read anywhere in this flow. Resolved once at import,
+    like every other env var in this file — and so a misconfiguration is one log
+    line at boot rather than three on every bootstrap request."""
+    base = os.getenv("HEALTH_OAUTH_REDIRECT_BASE", "").strip().rstrip("/")
+    if not base:
+        return ""
+    parts = urllib.parse.urlsplit(base)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        log.warning("HEALTH_OAUTH_REDIRECT_BASE is not a valid http(s) origin; "
+                    "third-party sign-in stays disabled")
+        return ""
+    return base
+
+
+OAUTH_REDIRECT_BASE = _oauth_redirect_base()
+
+
+def _oauth_config(provider: str) -> Optional[Dict[str, str]]:
+    """Credentials for `provider`, or None when it is not fully configured."""
+    spec = _OAUTH_PROVIDERS.get(provider)
+    if not spec:
+        return None
+    client_id = os.getenv(spec["env"] + "_CLIENT_ID", "").strip()
+    secret = os.getenv(spec["env"] + "_CLIENT_SECRET", "").strip()
+    base = OAUTH_REDIRECT_BASE
+    if not (client_id and secret and base and spec["authorize"]):
+        return None
+    return {
+        "client_id": client_id,
+        "authorize": spec["authorize"],
+        "scope": spec["scope"],
+        "redirect_uri": base + OAUTH_REDIRECT_PATH,
+    }
+
+
+def auth_providers() -> List[Dict[str, Any]]:
+    """What the login screen renders. Never leaks a client id or secret — only
+    whether each button should be live."""
+    return [
+        {"id": pid, "label_key": spec["label_key"],
+         "enabled": _oauth_config(pid) is not None}
+        for pid, spec in _OAUTH_PROVIDERS.items()
+    ]
+
+
+# state -> (provider, pkce_verifier, created_at). In memory, like the PIN unlock
+# set: a pending authorization is worth nothing after a restart, so there is no
+# reason to put it in the database.
+# ponytail: dict + prune on write; a table only if this ever runs multi-process.
+_OAUTH_PENDING: Dict[str, Tuple[str, str, float]] = {}
+_oauth_lock = threading.Lock()
+OAUTH_STATE_TTL = 600.0
+
+
+def _remember_oauth_state(provider: str, verifier: str) -> str:
+    state = secrets.token_urlsafe(32)
+    now = time.time()
+    with _oauth_lock:
+        for key in [k for k, v in _OAUTH_PENDING.items()
+                    if now - v[2] > OAUTH_STATE_TTL]:
+            _OAUTH_PENDING.pop(key, None)
+        _OAUTH_PENDING[state] = (provider, verifier, now)
+    return state
+
+
+def h_auth_oauth_start(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Build the provider's authorization URL. Nothing here signs anyone in."""
+    provider = (body.get("provider") or "").strip().lower()
+    config = _oauth_config(provider)          # None for unknown AND unconfigured
+    if config is None:
+        # Same answer either way: an unconfigured provider and a made-up one are
+        # equally "not a thing you can sign in with here".
+        raise ApiError("That sign-in method is not available yet.", 404)
+
+    # PKCE, so the eventual code exchange cannot be replayed by whoever else can
+    # see the redirect. S256 only; the plain method exists and is worthless.
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+    state = _remember_oauth_state(provider, verifier)
+
+    return {
+        "provider": provider,
+        "authorize_url": config["authorize"] + "?" + urllib.parse.urlencode({
+            "client_id": config["client_id"],
+            "redirect_uri": config["redirect_uri"],   # server-built, never echoed
+            "response_type": "code",
+            "scope": config["scope"],
+            "state": state,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        }),
+    }
+
+
+def h_auth_oauth_callback(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Deliberately unfinished, and it fails closed.
+
+    Finishing this means: look `state` up in _OAUTH_PENDING and drop it, POST the
+    code and PKCE verifier to the provider's token endpoint, verify the ID
+    token's signature/issuer/audience/nonce against the provider's JWKS, and only
+    then map the verified subject onto a store user. Until every one of those is
+    written, answering anything other than 501 would be an auth bypass."""
+    state = (query.get("state") or "").strip()
+    if state:
+        with _oauth_lock:
+            _OAUTH_PENDING.pop(state, None)   # single-use, even unimplemented
+    raise ApiError("Third-party sign-in is not finished yet.", 501)
 
 
 def h_auth_guest(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
@@ -499,6 +675,7 @@ def h_bootstrap(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
         "care": care.directory_meta(),
         "emergency": safety.emergency_numbers(region_code),
         "model": brain.status(),
+        "auth_providers": auth_providers(),
         "disclaimer": safety.DISCLAIMER,
     }
 
@@ -785,15 +962,63 @@ def h_fitness_latest(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, A
         return {"plan": None}
 
 
+def _opt_float(raw: str, lo: float, hi: float) -> Optional[float]:
+    """A coordinate, or None for anything that is not one. Out-of-range is None
+    rather than clamped: a clamped latitude is a confident wrong answer about
+    where somebody is."""
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if not (lo <= value <= hi) or value != value:      # NaN fails both
+        return None
+    return value
+
+
 def h_providers(query: Dict[str, str], body: Dict[str, Any]) -> Dict[str, Any]:
+    """Live nearby facilities when the caller offers a location, the sample
+    directory otherwise — and `source` always says which one came back.
+
+    lat/lng arrive only after the browser has been granted geolocation
+    permission; there is no IP or header sniffing fallback that would locate
+    somebody who declined."""
+    lat = _opt_float(query.get("lat", ""), -90.0, 90.0)
+    lng = _opt_float(query.get("lng", ""), -180.0, 180.0)
+    if lat is None or lng is None:
+        lat = lng = None                    # half a coordinate is not a location
+    city = query.get("city", "")
+    limit = _opt_float(query.get("limit", ""), 1, 20)
+
+    if lat is None and not city.strip():
+        # Nothing to search near: the plain directory, exactly as before.
+        return {
+            "meta": care.directory_meta(),
+            "source": "sample",
+            "providers": care.find_providers(
+                specialty=query.get("specialty", ""),
+                city=query.get("city", ""),
+                mode=query.get("mode", ""),
+                language=query.get("language", ""),
+            ),
+        }
+
+    # `specialty` is deliberately NOT forwarded to the live search. That dropdown
+    # is built from the sample directory's own specialty list ("General
+    # physician", …), which is not vocabulary OpenStreetMap uses — matching it
+    # against OSM names emptied every live result and fell back to sample, so
+    # picking a specialty silently turned live search off. `query` is the
+    # explicit filter for live results: one of the four amenity kinds narrows by
+    # type, anything else matches the place name.
+    found = care.nearby_providers(
+        lat=lat, lng=lng, city=city,
+        query=query.get("query", ""),
+        limit=int(limit) if limit else 10,
+    )
     return {
         "meta": care.directory_meta(),
-        "providers": care.find_providers(
-            specialty=query.get("specialty", ""),
-            city=query.get("city", ""),
-            mode=query.get("mode", ""),
-            language=query.get("language", ""),
-        ),
+        "source": found["source"],
+        "fallback_reason": found["fallback_reason"],
+        "providers": found["providers"],
     }
 
 
@@ -879,6 +1104,8 @@ ROUTES: Dict[Tuple[str, str], Callable[[Dict[str, str], Dict[str, Any]], Dict[st
     ("POST", "/api/auth/login"): h_auth_login,
     ("POST", "/api/auth/logout"): h_auth_logout,
     ("GET", "/api/auth/me"): h_auth_me,
+    ("POST", "/api/auth/oauth/start"): h_auth_oauth_start,
+    ("GET", "/api/auth/oauth/callback"): h_auth_oauth_callback,
     ("GET", "/api/health"): h_health,
     ("GET", "/api/bootstrap"): h_bootstrap,
     ("GET", "/api/ui"): h_ui,
@@ -963,8 +1190,34 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CSP)
 
+    def _request_lang(self) -> str:
+        """The language to answer errors in, most explicit source first.
+
+        X-Health-Lang is what the app itself picked in its language menu, which
+        is the only one that reflects a deliberate choice: a user on an English
+        phone who set the app to Hindi wants Hindi. Accept-Language is the
+        browser's guess and comes last, for clients that are not this app."""
+        header = (self.headers.get("X-Health-Lang") or "").strip()
+        if header:
+            return header[:12]
+        accept = (self.headers.get("Accept-Language") or "").strip()
+        if accept:
+            # "hi-IN,hi;q=0.9,en;q=0.8" -> "hi-IN". Quality ordering is ignored
+            # on purpose; the first tag is the browser's own first choice.
+            first = accept.split(",")[0].split(";")[0].strip()
+            if first:
+                return first[:12]
+        return i18n.DEFAULT_LANG
+
     def _send_json(self, payload: Dict[str, Any], status: int = 200,
                    extra: Optional[Dict[str, str]] = None) -> None:
+        # One choke point for every error the API can emit — the 34 ApiError
+        # raise sites, the 429, the 500 and the routing 404/405 all land here.
+        # Translating at the exit means no handler carries a locale and the
+        # raise sites stay readable English sentences. Status is untouched.
+        if isinstance(payload.get("error"), str):
+            payload = dict(payload)
+            payload["error"] = i18n.api_error(payload["error"], self._request_lang())
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         _CTX.status = status
         self.send_response(status)

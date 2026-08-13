@@ -241,6 +241,35 @@ button:focus-visible, .rg:focus-visible {
 .chip:hover { border-color: var(--accent); color: var(--ink); }
 .chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
 
+/* The quick-pick row is the fallback for body parts that are too small to hit
+   on the figure, so it has to clear 44px itself — a 30px chip standing in for a
+   24px neck fixes nothing. Scoped to this row: the mode chips and the subregion
+   chips inside a region card sit in denser layouts and are left alone. */
+#systemicChips .chip {
+  min-height: 44px; padding: 6px 14px;
+  display: inline-flex; align-items: center;
+  touch-action: manipulation;      /* no 300ms double-tap-zoom delay */
+}
+
+/* ---------- care: live map results ---------- */
+.care-locate-status { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.care-locate-status.is-error { color: var(--danger, #c0392b); }
+
+/* Deliberately quiet, not a trust signal — it labels where the row came from,
+   it does not vouch for it. The fineprint below the list does the real work. */
+.care-live-badge {
+  font-size: 11px; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--line); color: var(--ink-2); background: var(--surface);
+}
+.care-fineprint {
+  margin: 12px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2);
+}
+.care-map-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.care-map-links .btn { min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 420px) {
+  .care-map-links .btn { flex: 1 1 100%; justify-content: center; }
+}
+
 /* ---------- body figure ---------- */
 .seg {
   display: inline-flex; background: var(--surface-2); border-radius: 10px;

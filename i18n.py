@@ -878,6 +878,172 @@ _CARE_LOGIN_STRINGS: Dict[str, Tuple[str, str, str]] = {
         "मेहमान सत्र शुरू नहीं हो सका। फिर कोशिश करें।",
         "অতিথি সেশন শুরু করা যায়নি। আবার চেষ্টা করুন।",
     ),
+
+    # -- Server API errors --
+    # Every one of these is raised by server.py as English and swapped for the
+    # user's language on the way out (see api_error below). They read as
+    # sentences to a patient, not as statuses to a developer.
+    "err_sign_in": (
+        "Sign in to continue.",
+        "जारी रखने के लिए साइन इन करें।",
+        "চালিয়ে যেতে সাইন ইন করুন।",
+    ),
+    "err_profile_not_found": (
+        "Profile not found.",
+        "प्रोफ़ाइल नहीं मिली।",
+        "প্রোফাইল পাওয়া যায়নি।",
+    ),
+    "err_archived_not_found": (
+        "Archived profile not found.",
+        "संग्रहित प्रोफ़ाइल नहीं मिली।",
+        "সংরক্ষণাগারে রাখা প্রোফাইল পাওয়া যায়নি।",
+    ),
+    "err_profile_locked": (
+        "This profile is locked. Enter its PIN to open it.",
+        "यह प्रोफ़ाइल लॉक है। खोलने के लिए इसका PIN डालें।",
+        "এই প্রোফাইলটি লক করা। খুলতে এর PIN দিন।",
+    ),
+    "err_last_profile": (
+        "You cannot remove the only profile. Add another one first.",
+        "इकलौती प्रोफ़ाइल हटाई नहीं जा सकती। पहले एक और जोड़ें।",
+        "একমাত্র প্রোফাইলটি সরানো যাবে না। আগে আরেকটি যোগ করুন।",
+    ),
+    "err_email_taken": (
+        "That email is already registered.",
+        "यह ईमेल पहले से पंजीकृत है।",
+        "এই ইমেলটি আগে থেকেই নিবন্ধিত।",
+    ),
+    "err_bad_credentials": (
+        "Email or password is incorrect.",
+        "ईमेल या पासवर्ड सही नहीं है।",
+        "ইমেল বা পাসওয়ার্ড ঠিক নয়।",
+    ),
+    "err_bad_email": (
+        "Enter a valid email address.",
+        "सही ईमेल पता डालें।",
+        "সঠিক ইমেল ঠিকানা দিন।",
+    ),
+    "err_short_password": (
+        "Password must be at least 8 characters.",
+        "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
+        "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে।",
+    ),
+    "err_need_profile": (
+        "Create a profile first.",
+        "पहले एक प्रोफ़ाइल बनाएँ।",
+        "আগে একটি প্রোফাইল তৈরি করুন।",
+    ),
+    "err_need_profile_booking": (
+        "Create a profile before booking.",
+        "बुकिंग से पहले एक प्रोफ़ाइल बनाएँ।",
+        "বুকিংয়ের আগে একটি প্রোফাইল তৈরি করুন।",
+    ),
+    "err_appointment_not_found": (
+        "Appointment not found.",
+        "अपॉइंटमेंट नहीं मिली।",
+        "অ্যাপয়েন্টমেন্ট পাওয়া যায়নি।",
+    ),
+    "err_entry_not_found": (
+        "Entry not found.",
+        "यह प्रविष्टि नहीं मिली।",
+        "এই এন্ট্রি পাওয়া যায়নি।",
+    ),
+    "err_unknown_region": (
+        "Unknown body region.",
+        "यह शरीर का हिस्सा पहचाना नहीं गया।",
+        "শরীরের এই অংশ চেনা যায়নি।",
+    ),
+    "err_unknown_protocol": (
+        "Unknown protocol.",
+        "यह अभ्यास पहचाना नहीं गया।",
+        "এই অনুশীলন চেনা যায়নি।",
+    ),
+    # The generic "could not complete request" messages. The English is left
+    # exactly as server.py already raises it — this turn translates the copy, it
+    # does not reword it.
+    "err_server_broke": (
+        "Something broke on the server.",
+        "सर्वर पर कुछ गड़बड़ हो गई।",
+        "সার্ভারে কিছু একটা সমস্যা হয়েছে।",
+    ),
+    "err_bad_request": (
+        "Invalid JSON body.",
+        "अनुरोध पढ़ा नहीं जा सका।",
+        "অনুরোধটি পড়া যায়নি।",
+    ),
+    "err_too_large": (
+        "Request too large.",
+        "अनुरोध बहुत बड़ा है।",
+        "অনুরোধটি খুব বড়।",
+    ),
+
+    # -- Care: live nearby facilities from OpenStreetMap --
+    "care_use_location": ("Search near me", "मेरे पास खोजें", "আমার কাছে খুঁজুন"),
+    "care_locating": ("Finding your location…", "आपकी जगह पता कर रहे हैं…", "আপনার অবস্থান খোঁজা হচ্ছে…"),
+    "care_location_denied": (
+        "Location permission was declined. Pick a city instead.",
+        "जगह की अनुमति नहीं मिली। इसके बजाय शहर चुनें।",
+        "অবস্থানের অনুমতি পাওয়া যায়নি। বরং একটি শহর বেছে নিন।",
+    ),
+    "care_location_unsupported": (
+        "This device cannot share a location. Pick a city instead.",
+        "यह डिवाइस जगह नहीं बता सकता। इसके बजाय शहर चुनें।",
+        "এই ডিভাইস অবস্থান জানাতে পারে না। বরং একটি শহর বেছে নিন।",
+    ),
+    "care_live_badge": ("Open map data", "खुला मानचित्र डेटा", "উন্মুক্ত মানচিত্র ডেটা"),
+    "care_osm_fineprint": (
+        "Places come from OpenStreetMap, an open map anyone can edit. The list may "
+        "be incomplete or out of date, and appearing here is not a recommendation. "
+        "Health does not verify or endorse any of them — please call ahead.",
+        "ये जगहें OpenStreetMap से हैं, एक खुला मानचित्र जिसे कोई भी संपादित कर सकता है। "
+        "सूची अधूरी या पुरानी हो सकती है, और यहाँ होना कोई सिफ़ारिश नहीं है। "
+        "Health इनकी जाँच या समर्थन नहीं करता — पहले फ़ोन करके पुष्टि करें।",
+        "জায়গাগুলি OpenStreetMap থেকে নেওয়া, একটি উন্মুক্ত মানচিত্র যা যে কেউ সম্পাদনা করতে পারেন। "
+        "তালিকাটি অসম্পূর্ণ বা পুরনো হতে পারে, আর এখানে থাকা কোনও সুপারিশ নয়। "
+        "Health এগুলি যাচাই বা সমর্থন করে না — আগে ফোন করে নিন।",
+    ),
+    "care_sample_fineprint": (
+        "Live map results were unavailable, so these are sample listings for the demo.",
+        "लाइव मानचित्र नतीजे नहीं मिले, इसलिए ये डेमो के नमूना सूचीबद्ध हैं।",
+        "লাইভ মানচিত্রের ফলাফল পাওয়া যায়নি, তাই এগুলি ডেমোর নমুনা তালিকা।",
+    ),
+    "care_open_google": ("Open in Google Maps", "Google Maps में खोलें", "Google Maps-এ খুলুন"),
+    "care_open_apple": ("Open in Apple Maps", "Apple Maps में खोलें", "Apple Maps-এ খুলুন"),
+    "care_distance_km": ("{km} km away", "{km} किमी दूर", "{km} কিমি দূরে"),
+    "care_distance_m": ("{m} m away", "{m} मीटर दूर", "{m} মিটার দূরে"),
+    "care_type_hospital": ("Hospital", "अस्पताल", "হাসপাতাল"),
+    "care_type_clinic": ("Clinic", "क्लिनिक", "ক্লিনিক"),
+    "care_type_doctors": ("Doctor's surgery", "डॉक्टर का क्लिनिक", "ডাক্তারের চেম্বার"),
+    "care_type_dentist": ("Dentist", "दंत चिकित्सक", "দন্তচিকিৎসক"),
+
+    # -- Third-party sign-in (scaffold) --
+    # login_google / login_apple / login_rapsie already exist and are reused as
+    # the live label; these cover the not-configured state and its explanation.
+    "login_coming_soon": ("Coming soon", "जल्द आ रहा है", "শীঘ্রই আসছে"),
+    "login_provider_pending": (
+        "Google, Apple and Rapsie sign-in are not set up yet. Email and guest work now.",
+        "Google, Apple और Rapsie साइन-इन अभी तैयार नहीं हैं। ईमेल और मेहमान अभी काम करते हैं।",
+        "Google, Apple ও Rapsie সাইন-ইন এখনও তৈরি হয়নি। ইমেল ও অতিথি এখনই কাজ করে।",
+    ),
+    "login_provider_unavailable": (
+        "That sign-in method is not available yet.",
+        "यह साइन-इन तरीका अभी उपलब्ध नहीं है।",
+        "এই সাইন-ইন পদ্ধতি এখনও পাওয়া যাচ্ছে না।",
+    ),
+    "login_provider_unfinished": (
+        "Third-party sign-in is not finished yet.",
+        "बाहरी साइन-इन अभी पूरा नहीं हुआ है।",
+        "বাইরের সাইন-ইন এখনও সম্পূর্ণ হয়নি।",
+    ),
+
+    # -- Body map: quick-pick chips under the figure --
+    # The emoji is part of the string so a translator can drop or move it; every
+    # one of these is a body region id that also exists on the figure above.
+    "chip_neck": ("🦴 Neck & throat", "🦴 गर्दन और गला", "🦴 ঘাড় ও গলা"),
+    "chip_skin": ("🩹 Skin", "🩹 त्वचा", "🩹 ত্বক"),
+    "chip_mind": ("🧠 Mind & mood", "🧠 मन और मनोदशा", "🧠 মন ও মেজাজ"),
+    "chip_general": ("🌡️ Fever / whole body", "🌡️ बुखार / पूरा शरीर", "🌡️ জ্বর / সারা শরীর"),
+    "chip_lungs": ("🫁 Breathing", "🫁 साँस लेना", "🫁 শ্বাস-প্রশ্বাস"),
 }
 
 for _key, (_en_s, _hi_s, _bn_s) in _PIN_ARCHIVE_STRINGS.items():
@@ -2011,6 +2177,57 @@ def ui_strings(code: str) -> Dict[str, str]:
     # speaker gets the Tamil app name even though the menus stay in English.
     base["app_name"] = brand_name(code)["word"]
     return base
+
+
+# The API error catalog. Keyed by the exact English server.py raises, so the
+# raise sites stay readable sentences instead of opaque codes and nothing has to
+# be threaded through 21 handler signatures. A message missing from this table
+# is returned as-is, which is what every message did before this existed — so a
+# reworded or newly added error degrades to English, never to a blank.
+#
+# Several rows deliberately point at keys the PIN dialog already uses: one
+# sentence, one translation, no second copy to drift.
+API_ERROR_KEYS: Dict[str, str] = {
+    "Sign in to continue.": "err_sign_in",
+    "That sign-in method is not available yet.": "login_provider_unavailable",
+    "Third-party sign-in is not finished yet.": "login_provider_unfinished",
+    "Profile not found.": "err_profile_not_found",
+    "Archived profile not found.": "err_archived_not_found",
+    "This profile is locked. Enter its PIN to open it.": "err_profile_locked",
+    "You cannot remove the only profile. Add another one first.": "err_last_profile",
+    "That email is already registered.": "err_email_taken",
+    "Email or password is incorrect.": "err_bad_credentials",
+    "Enter a valid email address.": "err_bad_email",
+    "Password must be at least 8 characters.": "err_short_password",
+    "Create a profile first.": "err_need_profile",
+    "Create a profile before booking.": "err_need_profile_booking",
+    "Appointment not found.": "err_appointment_not_found",
+    "Entry not found.": "err_entry_not_found",
+    "Unknown body region.": "err_unknown_region",
+    "Unknown protocol.": "err_unknown_protocol",
+    "Something broke on the server.": "err_server_broke",
+    "Invalid JSON body.": "err_bad_request",
+    "Request too large.": "err_too_large",
+    # Already localised for the PIN dialog — reused rather than re-translated.
+    "That PIN is not correct.": "pin_wrong",
+    "PIN must be 4 to 6 digits.": "pin_format",
+    "Your own profile cannot be locked.": "pin_self_blocked",
+    "Too many requests. Try again shortly.": "pin_too_many",
+}
+
+
+def api_error(message: str, code: str) -> str:
+    """Localise one API error message.
+
+    Three ways to land on English, all deliberate: text that is not in the
+    catalog, a locale with no pack, and a pack missing this one key. Reads the
+    packs directly rather than through ui_strings(), which would copy several
+    hundred entries to answer a single lookup on every error response."""
+    key = API_ERROR_KEYS.get((message or "").strip())
+    if not key:
+        return message
+    pack = UI_STRINGS.get(code or DEFAULT_LANG, {})
+    return pack.get(key) or _EN.get(key) or message
 
 
 def catalog() -> Dict[str, Any]:

@@ -104,9 +104,18 @@
     <h1 id="loginTitle">Health</h1>
     <p class="login-sub" id="loginSub" data-i18n="splash_tagline">Family care in your language</p>
 
-    <button type="button" class="login-btn" id="loginGoogle" disabled aria-disabled="true">Google — Coming soon</button>
-    <button type="button" class="login-btn" id="loginApple" disabled aria-disabled="true">Apple — Coming soon</button>
-    <button type="button" class="login-btn" id="loginRapsie" disabled aria-disabled="true">Rapsie — Coming soon</button>
+    <!-- Labels are written by renderAuthProviders() from the server's
+         auth_providers list, so a button goes live only when the server says its
+         credentials are configured. Disabled is the state these ship in, and the
+         state they fall back to when that list is absent — an old cached
+         bootstrap, or an offline start. -->
+    <button type="button" class="login-btn" id="loginGoogle" data-provider="google"
+            disabled aria-disabled="true">Google — Coming soon</button>
+    <button type="button" class="login-btn" id="loginApple" data-provider="apple"
+            disabled aria-disabled="true">Apple — Coming soon</button>
+    <button type="button" class="login-btn" id="loginRapsie" data-provider="rapsie"
+            disabled aria-disabled="true">Rapsie — Coming soon</button>
+    <p class="login-form-hint" id="loginProviderNote" data-i18n="login_provider_pending">Google, Apple and Rapsie sign-in are not set up yet. Email and guest work now.</p>
     <button type="button" class="login-btn login-btn-primary" id="loginEmailBtn" data-i18n="login_email">Continue with Email</button>
 
     <div id="loginForm" class="login-form hidden">
@@ -277,11 +286,22 @@
         <div id="healthQuoteStrip" class="health-quote-strip" aria-live="polite"></div>
       </div>
 
+      <!-- Quick picks. Every chip here carries the same data-region as a group on
+           the figure above, so selectRegion() treats a chip tap and a figure tap
+           as the same event and keeps both lit. Neck is here because its shape on
+           the figure is a 24x20 band — roughly 24 CSS px on a phone, half a
+           usable tap target — and the artwork is not being redrawn. -->
       <div class="chips" id="systemicChips">
-        <button class="chip" data-region="skin">🩹 Skin</button>
-        <button class="chip" data-region="mind">🧠 Mind &amp; mood</button>
-        <button class="chip" data-region="general">🌡️ Fever / whole body</button>
-        <button class="chip" data-region="lungs">🫁 Breathing</button>
+        <button class="chip" data-region="neck" aria-pressed="false"
+                data-i18n="chip_neck">🦴 Neck &amp; throat</button>
+        <button class="chip" data-region="skin" aria-pressed="false"
+                data-i18n="chip_skin">🩹 Skin</button>
+        <button class="chip" data-region="mind" aria-pressed="false"
+                data-i18n="chip_mind">🧠 Mind &amp; mood</button>
+        <button class="chip" data-region="general" aria-pressed="false"
+                data-i18n="chip_general">🌡️ Fever / whole body</button>
+        <button class="chip" data-region="lungs" aria-pressed="false"
+                data-i18n="chip_lungs">🫁 Breathing</button>
       </div>
     </div>
 
@@ -427,11 +447,17 @@
       <label><span>City</span><select id="cCity"></select></label>
       <label><span>Visit type</span><select id="cMode"></select></label>
       <button type="button" class="btn primary" id="cSearch">Find care</button>
+      <!-- Geolocation is only ever requested by this button being tapped. There
+           is no silent lookup at page load and no IP fallback: declining keeps
+           the city dropdown above working exactly as before. -->
+      <button type="button" class="btn" id="cNearMe" data-i18n="care_use_location">Search near me</button>
     </div>
     <div class="notice care-notice" id="careNotice" role="note"></div>
+    <p class="care-locate-status" id="cLocateStatus" role="status" aria-live="polite"></p>
   </div>
 
   <div id="providerList" class="grid care-results" aria-live="polite" aria-busy="false"></div>
+  <p class="care-fineprint" id="careFineprint" hidden></p>
 
   <section id="liveMapPanel" class="card care-map-panel" hidden>
     <div class="care-map-heading">

@@ -376,6 +376,17 @@
    * utilities
    * ------------------------------------------------------------------ */
 
+/* Sent on every API call so server-side errors come back in the language the
+   user picked in the app, not the one their phone happens to be set to. The
+   server falls back to Accept-Language and then English, so an older cached
+   app.js that omits this header still gets a readable answer. */
+function apiHeaders(extra) {
+  return Object.assign({
+    "Content-Type": "application/json",
+    "X-Health-Lang": (state && state.lang) || "en-IN",
+  }, extra || {});
+}
+
 async function api(path, opts) {
   // timeoutMs is ours, not fetch's — pull it out before the options reach fetch.
   // Chat needs a far longer budget than a metadata call: a cold local model can
@@ -388,7 +399,7 @@ async function api(path, opts) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(path, Object.assign({
-      headers: { "Content-Type": "application/json" },
+      headers: apiHeaders(),
       credentials: "same-origin",        // carry the HttpOnly session cookie
       signal: controller.signal,
     }, o));
@@ -511,12 +522,55 @@ async function api(path, opts) {
     el.classList.remove("hidden");
   }
 
+  /* Google / Apple / Rapsie.
+
+     The server is the only thing that knows whether a provider's credentials
+     exist, so `enabled` is read from bootstrap and never inferred here — there
+     is no client-side flag that could be flipped to light a button the server
+     will not honour. Missing list (offline boot, or a cached bootstrap from
+     before this shipped) means every button stays disabled, which is the state
+     they are already in from the markup. */
+  function renderAuthProviders() {
+    const list = (state.boot && state.boot.auth_providers) || [];
+    let anyLive = false;
+    $$(".login-btn[data-provider]").forEach(btn => {
+      const entry = list.find(p => p.id === btn.dataset.provider);
+      const on = !!(entry && entry.enabled);
+      anyLive = anyLive || on;
+      const name = t((entry && entry.label_key) || ("login_" + btn.dataset.provider), btn.textContent);
+      btn.disabled = !on;
+      btn.setAttribute("aria-disabled", on ? "false" : "true");
+      // The disabled reason belongs in the label, not only in the colour —
+      // "Google" greyed out reads as a bug, "Google — Coming soon" does not.
+      btn.textContent = on ? name : name + " — " + t("login_coming_soon", "Coming soon");
+    });
+    const note = $("#loginProviderNote");
+    if (note) note.classList.toggle("hidden", anyLive);
+  }
+
+  /* Hands off to the provider's own consent screen and nothing else. The URL is
+     built and signed for entirely on the server; this never constructs one, and
+     a client that decided on its own that a provider was available would still
+     get a 404 from the start endpoint. */
+  async function startProviderSignIn(provider) {
+    if (!provider) return;
+    loginError("");
+    try {
+      const data = await post("/api/auth/oauth/start", { provider: provider });
+      if (data && data.authorize_url) window.location.assign(data.authorize_url);
+    } catch (e) {
+      loginError((e && e.message) || t("login_provider_unavailable",
+                                       "That sign-in method is not available yet."));
+    }
+  }
+
   function showLogin() {
     const el = $("#loginScreen");
     if (!el) return;
     // The splash must not sit under a login screen waiting to reappear.
     hideSplash();
     loginError("");
+    renderAuthProviders();      // bootstrap may have landed since the last show
     const form = $("#loginForm");
     if (form) form.classList.add("hidden");
     const pw = $("#loginPassword");
@@ -589,7 +643,7 @@ async function api(path, opts) {
     try {
       await fetch("/api/auth/logout", {
         method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" }, body: "{}",
+        headers: apiHeaders(), body: "{}",
       });
     } catch (e) { /* offline — the cookie still expires server-side */ }
     clearSession();
@@ -631,13 +685,13 @@ async function api(path, opts) {
     try {
       let res = await fetch("/api/auth/signup", {
         method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: apiHeaders(),
         body: JSON.stringify({ email: email, password: pass }),
       });
       if (res.status === 409) {
         res = await fetch("/api/auth/login", {
           method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
+          headers: apiHeaders(),
           body: JSON.stringify({ email: email, password: pass }),
         });
       }
@@ -683,7 +737,7 @@ async function api(path, opts) {
      app whose every personal request quietly 401s. */
   async function syncSession() {
     try {
-      const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+      const res = await fetch("/api/auth/me", { credentials: "same-origin", headers: apiHeaders() });
       const data = await res.json();
       if (data.user && (data.user.kind === "email" || data.user.kind === "guest")) {
         state.session = setSession(data.user.kind, data.user.email || "");
@@ -712,6 +766,9 @@ async function api(path, opts) {
       if (ev.target.id === "loginEmail") { $("#loginPassword").focus(); return; }
       if (ev.target.id === "loginPassword") submitEmailLogin();
     });
+
+    $$(".login-btn[data-provider]").forEach(btn =>
+      btn.addEventListener("click", () => startProviderSignIn(btn.dataset.provider)));
 
     $("#loginGuest").addEventListener("click", startGuestSession);
     // Signed out, the same button is the only way back to the gate.
@@ -959,6 +1016,9 @@ cached "self-care and monitor" shown to someone whose condition changed
     buildLanguageSelects();
     applyBrand(state.boot.brand);
     applyLanguage();
+    // initAuth() may already have shown the gate before bootstrap answered, so
+    // the buttons are re-rendered here once the server's provider list exists.
+    renderAuthProviders();
     buildFitnessForm();
     buildCareFilters();
     renderProtocolGrid(state.boot.wellness);
@@ -1274,11 +1334,17 @@ cached "self-care and monitor" shown to someone whose condition changed
     // fully translated heading.
     renderPinZone();
     renderArchiveZone();
+    // The provider buttons build "<name> — Coming soon" by concatenation, so
+    // the data-i18n sweep cannot reach them either.
+    renderAuthProviders();
     // Care's empty/offline/error card and its search button bake their strings
     // into innerHTML too. Re-render the card in place rather than re-searching:
     // switching language is not a reason to spend a request, and the offline
     // card in particular is shown precisely when that request would fail.
     if (careStateShown) renderCareState(careStateShown);
+    // The source fineprint and the locate status are built by concatenation too.
+    if (careSourceShown) renderCareFineprint(careSourceShown);
+    careLocateStatus("");
     const careBtn = $("#cSearch");
     if (careBtn) setCareSearchBusy(careBtn.disabled);
     if (state.region) selectRegion(state.region, true);
@@ -1541,7 +1607,13 @@ cached "self-care and monitor" shown to someone whose condition changed
       g.setAttribute("aria-pressed", on ? "true" : "false");
     });
     if (state.human) state.human.select(regionId);
-    $$("#systemicChips .chip").forEach(c => c.classList.toggle("active", c.dataset.region === regionId));
+    // Same loop lights the chip whether the tap came from the chip or the
+    // figure, so the two can never disagree about what is selected.
+    $$("#systemicChips .chip").forEach(c => {
+      const on = c.dataset.region === regionId;
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     $("#regionEmpty").classList.add("hidden");
 
     const card = $("#regionCard");
@@ -1622,7 +1694,10 @@ cached "self-care and monitor" shown to someone whose condition changed
       g.classList.remove("selected");
       g.setAttribute("aria-pressed", "false");
     });
-    $$("#systemicChips .chip").forEach(c => c.classList.remove("active"));
+    $$("#systemicChips .chip").forEach(c => {
+      c.classList.remove("active");
+      c.setAttribute("aria-pressed", "false");
+    });
     if (state.human) state.human.select(null);
     const card = $("#regionCard");
     if (card) { card.innerHTML = ""; card.classList.add("hidden"); }
@@ -2772,6 +2847,109 @@ html += '<div class="row">' +
     return (match && match.label) || (mode === "in_person" ? "In person" : mode);
   }
 
+  /* Held for this session only, never written to storage. A coordinate is the
+     most identifying thing this app ever handles, and it exists here solely to
+     make the next "Find care" tap work without re-prompting. */
+  let careCoords = null;
+
+  function careLocateStatus(msg, isError) {
+    const el = $("#cLocateStatus");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.classList.toggle("is-error", !!isError);
+  }
+
+  /* Only ever called from the "Search near me" tap. The browser's own
+     permission prompt is the consent gate; declining is a normal outcome that
+     leaves the city search working, not an error state to nag about. */
+  function requestCareLocation() {
+    if (!navigator.geolocation) {
+      careLocateStatus(t("care_location_unsupported",
+                         "This device cannot share a location. Pick a city instead."), true);
+      return;
+    }
+    careLocateStatus(t("care_locating", "Finding your location…"));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        careCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        careLocateStatus("");
+        loadProviders();
+      },
+      () => {
+        careCoords = null;
+        careLocateStatus(t("care_location_denied",
+                           "Location permission was declined. Pick a city instead."), true);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+    );
+  }
+
+  function careTypeLabel(type) {
+    const keys = {
+      hospital: ["care_type_hospital", "Hospital"],
+      clinic: ["care_type_clinic", "Clinic"],
+      doctors: ["care_type_doctors", "Doctor's surgery"],
+      dentist: ["care_type_dentist", "Dentist"],
+    };
+    const hit = keys[type] || keys.clinic;
+    return t(hit[0], hit[1]);
+  }
+
+  function careDistanceLabel(metres) {
+    if (metres === null || metres === undefined) return "";
+    return metres >= 1000
+      ? tf("care_distance_km", "{km} km away", { km: (metres / 1000).toFixed(1) })
+      : tf("care_distance_m", "{m} m away", { m: Math.round(metres) });
+  }
+
+  /* An OSM place is a pin on a map, not a bookable provider — so this card has
+     no slots, no fee and no rating. The only actions are the two map links, and
+     neither is a tel: URL: nothing here can place a call. */
+  function renderOsmCard(place) {
+    const where = [place.area, place.city].filter(Boolean).join(", ");
+    const distance = careDistanceLabel(place.distance_m);
+    return '<article class="card care-provider-card">' +
+      '<header class="care-provider-header"><div>' +
+        '<p class="care-provider-kind">' + esc(careTypeLabel(place.type)) + "</p>" +
+        '<h3 class="prov-name">' + esc(place.name) + "</h3>" +
+        (where ? '<p class="care-provider-specialty">' + esc(where) + "</p>" : "") +
+      "</div>" +
+      '<span class="care-live-badge">' + esc(t("care_live_badge", "Open map data")) + "</span>" +
+      "</header>" +
+      (distance ? '<p class="care-provider-location"><span aria-hidden="true">⌖</span>' +
+                  esc(distance) + "</p>" : "") +
+      '<div class="care-provider-actions care-map-links">' +
+        '<a class="btn" target="_blank" rel="noopener noreferrer" href="' +
+          esc(place.maps_url_google) + '">' + esc(t("care_open_google", "Open in Google Maps")) + "</a>" +
+        '<a class="btn" target="_blank" rel="noopener noreferrer" href="' +
+          esc(place.maps_url_apple) + '">' + esc(t("care_open_apple", "Open in Apple Maps")) + "</a>" +
+      "</div></article>";
+  }
+
+  /* The list must always say where it came from. "source" is the server's word
+     for it, so a sample fallback can never be mistaken for live map data. */
+  let careSourceShown = "";
+
+  function renderCareFineprint(source) {
+    careSourceShown = source || "";
+    const el = $("#careFineprint");
+    if (!el) return;
+    if (source === "osm") {
+      el.textContent = t("care_osm_fineprint",
+        "Places come from OpenStreetMap, an open map anyone can edit. The list may " +
+        "be incomplete or out of date, and appearing here is not a recommendation. " +
+        "Health does not verify or endorse any of them — please call ahead.");
+      el.hidden = false;
+    } else if (source === "sample") {
+      el.textContent = t("care_sample_fineprint",
+        "Live map results were unavailable, so these are sample listings for the demo.");
+      el.hidden = false;
+    } else {
+      el.textContent = "";
+      el.hidden = true;
+    }
+  }
+
   function renderProviderCard(provider, dataSource) {
     const kind = provider.type === "clinic"
       ? t("care_clinic", "Clinic")
@@ -2815,6 +2993,7 @@ html += '<div class="row">' +
     const requestId = ++careLoadSequence;
     hideCareMap();
     if (isOffline()) {
+      renderCareFineprint("");
       renderCareState("offline");
       return;
     }
@@ -2822,7 +3001,14 @@ html += '<div class="row">' +
     const specialty = ($("#cSpecialty") && $("#cSpecialty").value) || "";
     const city = ($("#cCity") && $("#cCity").value) || "Kolkata";
     const mode = ($("#cMode") && $("#cMode").value) || "";
-    const query = new URLSearchParams({ specialty: specialty, city: city, mode: mode });
+    const params = { specialty: specialty, city: city, mode: mode, limit: "10" };
+    // Coordinates go up only when the user granted them this session. Without
+    // them the server does exactly what it always did with a city.
+    if (careCoords) {
+      params.lat = String(careCoords.lat);
+      params.lng = String(careCoords.lng);
+    }
+    const query = new URLSearchParams(params);
     list.setAttribute("aria-busy", "true");
     setCareSearchBusy(true);
 
@@ -2830,15 +3016,20 @@ html += '<div class="row">' +
       const data = await api("/api/care/providers?" + query.toString());
       if (requestId !== careLoadSequence) return;
       if (!data.providers || !data.providers.length) {
+        renderCareFineprint("");
         renderCareState("empty");
         return;
       }
       careStateShown = "";          // real results replaced the state card
-      list.innerHTML = data.providers.map(provider =>
-        renderProviderCard(provider, state.boot.care.data_source || "sample")).join("");
+      const source = data.source || state.boot.care.data_source || "sample";
+      list.innerHTML = source === "osm"
+        ? data.providers.map(renderOsmCard).join("")
+        : data.providers.map(p => renderProviderCard(p, state.boot.care.data_source || "sample")).join("");
+      renderCareFineprint(source);
       showCareMap(specialty, city);
     } catch (error) {
       if (requestId !== careLoadSequence) return;
+      renderCareFineprint("");
       renderCareState(isOffline() || looksLikeNetworkError(error) ? "offline" : "error");
     } finally {
       if (requestId === careLoadSequence) {
@@ -4119,6 +4310,8 @@ html += '<div class="row">' +
     });
 
     $("#cSearch").addEventListener("click", loadProviders);
+    const nearMe = $("#cNearMe");
+    if (nearMe) nearMe.addEventListener("click", requestCareLocation);
     $("#providerList").addEventListener("click", (ev) => {
       const reset = ev.target.closest("[data-care-reset]");
       if (reset) {
