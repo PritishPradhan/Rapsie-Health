@@ -22,3 +22,7 @@ __pycache__/
 # Access/error logs and database snapshots. Both derive from patient data
 # and carry the same sensitivity as health.db itself.
 logs/
+
+# Browser-test snapshots (Playwright MCP). Page captures can show profile
+# names and entries on screen; they are scratch output, not source.
+.playwright-mcp/
